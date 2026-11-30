@@ -53,7 +53,11 @@ tls)
   # Script que corre DENTRO de la EC2 (se envia en base64 para no pelear con el escapado de comillas)
   read -r -d '' REMOTO <<'FIN' || true
 set -e
-dnf install -y nginx openssl >/dev/null
+# La t3.micro tiene 1 GB de RAM y se cuelga al instalar paquetes: se crea un swap de 1 GB antes
+if ! swapon --show | grep -q swapfile; then
+  fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
+fi
+dnf install -y --setopt=install_weak_deps=False nginx openssl >/dev/null
 mkdir -p /etc/nginx/tls /opt/minetrac
 [ -f /etc/nginx/tls/minetrac.crt ] || openssl req -x509 -nodes -newkey rsa:2048 -days 365 -subj /CN=minetrac \
   -keyout /etc/nginx/tls/minetrac.key -out /etc/nginx/tls/minetrac.crt

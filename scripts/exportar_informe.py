@@ -11,9 +11,9 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 ROOT=Path(__file__).resolve().parents[1]
 ENTREGA=sys.argv[1] if len(sys.argv)>1 else 'E1'
-FUENTE={'E1':'E1-dashboard.md','E2':'E2-informe.md','E3':'E3-modelos.md'}[ENTREGA]
-TITULO={'E1':'Dashboard empresarial','E2':'Cimientos en la nube','E3':'Inteligencia en producción'}[ENTREGA]
-INCRUSTAR={'E1':('evidencias/tablero/','evidencias/iam_rol'),'E2':('evidencias/e2/','arquitectura_e2'),'E3':('evidencias/e3/','arquitectura_e2')}[ENTREGA]
+FUENTE={'E1':'E1-dashboard.md','E2':'E2-informe.md','E3':'E3-modelos.md','E4':'E4-auditoria.md'}[ENTREGA]
+TITULO={'E1':'Dashboard empresarial','E2':'Cimientos en la nube','E3':'Inteligencia en producción','E4':'Blindaje y validación honesta'}[ENTREGA]
+INCRUSTAR={'E1':('evidencias/tablero/','evidencias/iam_rol'),'E2':('evidencias/e2/','arquitectura_e2'),'E3':('evidencias/e3/','arquitectura_e2'),'E4':('evidencias/e4/',)}[ENTREGA]
 def buscar_fuente(candidatas):
     for c in candidatas:
         if Path(c).exists():
@@ -44,6 +44,13 @@ for b in blocks:
   iw,ih=PILImage.open(path).size
   ancho=min(475,640*iw/ih);img=Image(str(path),width=ancho,height=ancho*ih/iw);img.keepWithNext=True;gap=Spacer(1,10);gap.keepWithNext=True;story.extend([img,gap])
   web.append('<img src="data:image/'+('jpeg' if path.suffix.lower()=='.jpg' else 'png')+';base64,'+base64.b64encode(path.read_bytes()).decode()+'" alt="Gráfica">')
+ elif b.startswith('|'):
+  filas=[[c.strip() for c in l.strip().strip('|').split('|')] for l in b.split('\n') if not re.match(r'^\|[\s\-|]+\|$',l.strip())]
+  ce=ParagraphStyle('CeldaT',fontName='Arial',fontSize=8,leading=10,textColor=colors.black);ch=ParagraphStyle('CeldaH',fontName='ArialBold',fontSize=8,leading=10,textColor=colors.black)
+  datos=[[Paragraph(html.escape(c),ch if i==0 else ce) for c in f] for i,f in enumerate(filas)]
+  n=len(filas[0]);anchos=[18,150,32,42,48,205] if filas[0][0]=='#' else None
+  from reportlab.platypus import Table,TableStyle
+  t=Table(datos,colWidths=anchos,repeatRows=1);t.setStyle(TableStyle([('GRID',(0,0),(-1,-1),0.5,colors.black),('VALIGN',(0,0),(-1,-1),'TOP'),('BACKGROUND',(0,0),(-1,0),colors.HexColor('#e6e6e6')),('LEFTPADDING',(0,0),(-1,-1),4),('RIGHTPADDING',(0,0),(-1,-1),4)]));story.extend([t,Spacer(1,10)])
  else:
   level=1 if b.startswith('# ') else 2 if b.startswith('## ') else 3 if b.startswith('### ') else 0
   text=b[level+1:] if level else b

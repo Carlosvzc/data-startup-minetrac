@@ -16,9 +16,9 @@ Antes de entrar al detalle, el estado real de la entrega, sin adornos:
 | Validación de datos con Pydantic | Hecho, con 12 pruebas en verde |
 | API protegida con clave | Hecho, con pruebas |
 | Auditoría de dependencias y de código | Hecha (pip-audit y Bandit), resultados abajo |
-| Trivy | Flujo listo en GitHub Actions; falta correrlo y pegar su reporte |
-| Cifrado KMS, TLS 443, secretos y cierre de puertos en AWS | Script listo (infra/e4_seguridad.sh); falta ejecutarlo en CloudShell y capturar la evidencia |
-| Matriz de 8 riesgos | Hecha |
+| Trivy | Ejecutado en GitHub Actions (corrida verde), reportes en docs/evidencias/e4/ y resumen en la sección 5 |
+| Cifrado KMS, TLS 443, secretos y cierre de puertos en AWS | Ejecutado en AWS con evidencia (sección 5): solo el 443 abierto, bucket con SSE-KMS y rotación de llave activa |
+| Matriz de 10 riesgos | Hecha |
 
 ## 1. Backtesting walk-forward contra el modelo ingenuo
 
@@ -86,9 +86,25 @@ Hoy el grupo de seguridad tiene abiertos los puertos 8000 (ingesta), 8010 (model
 
 Hay dos limitaciones que declaramos. La primera es que el certificado es autofirmado, así que el navegador avisa; para un certificado de una autoridad real haría falta un dominio propio con ACM y un balanceador, que cuestan dinero y quedan como mejora. La segunda es que la instancia sigue en una subred pública de la VPC por defecto; una VPC realmente privada llevaría el servidor a una subred privada detrás de un balanceador y un NAT. Con presupuesto de 0 a 5 dólares no es viable, y el grupo de seguridad con un solo puerto es la mitigación equivalente a esta escala.
 
+Ejecutamos el script en la cuenta de AWS el 30 de noviembre. Primero hubo que crear un archivo de intercambio (swap) de 1 GB, porque la instancia t3.micro tiene menos de 1 GB de RAM y se congelaba al instalar nginx. Con eso nginx quedó instalado y respondió 200 por HTTPS de forma local. Después corrimos cerrar y el grupo de seguridad quedó únicamente con el puerto TCP 443 abierto. Lo comprobamos desde el navegador: el tablero carga en https://98.93.132.212 (el navegador marca "no es seguro" por el certificado autofirmado, como declaramos) y el puerto 8501 ya no responde (ERR_CONNECTION_TIMED_OUT).
+
+![nginx con TLS instalado en la instancia](evidencias/e4/aws_tls_nginx.png)
+
+![Puertos cerrados y grupo de seguridad con solo el 443](evidencias/e4/aws_cerrar_puertos.png)
+
+![Tablero cargando por HTTPS en el puerto 443](evidencias/e4/prueba_https_443.png)
+
+![Puerto 8501 ya no accesible desde internet](evidencias/e4/prueba_8501_cerrado.png)
+
 ### Cifrado en reposo y en tránsito
 
 El comando kms crea una llave propia (alias minetrac) con rotación anual activa y la usa para cifrar el bucket de S3 (SSE-KMS con bucket key), las colas de SQS y los discos EBS nuevos. También pone una política en el bucket que niega cualquier petición que no use HTTPS, y bloquea todo acceso público. Para el tránsito hacia el tablero se usa el TLS del nginx de arriba. El disco raíz actual de la instancia no está cifrado y solo se podría cifrar recreándola; queda como mejora declarada.
+
+Comprobamos en AWS que el bucket usa SSE-KMS (algoritmo aws:kms) con nuestra llave propia, y que la rotación automática está activa cada 365 días, con próxima rotación el 30 de noviembre de 2027. En la primera ejecución el comando estado falló al consultar la rotación porque esa operación no acepta alias; corregimos el script para que use el identificador de la llave y verificamos el dato con el comando directo.
+
+![Estado del bucket cifrado con KMS](evidencias/e4/aws_estado_bucket_kms.png)
+
+![Rotación de la llave KMS activa](evidencias/e4/aws_rotacion_llave.png)
 
 ### Gestión de secretos
 
@@ -106,7 +122,13 @@ Corrimos pip-audit sobre requirements.txt y Bandit sobre el código de los servi
 
 No actualizamos estas versiones hoy, a propósito: un salto de Streamlit cambia el HTML interno que usan nuestros estilos y pruebas de interfaz, y no queremos romper el tablero el día de la entrega. Queda en la matriz de riesgos con plan de actualización y prueba.
 
-Para Trivy dejamos el flujo en .github/workflows/trivy.yml. Escanea las dependencias, los secretos y la configuración de infraestructura del repositorio y construye y escanea las cuatro imágenes de Docker (ingesta, worker, modelos y tablero). No pudimos ejecutar Trivy en el entorno donde trabajamos, porque no tiene acceso a descargar su base de vulnerabilidades, así que este documento no inventa su reporte. Al correrlo desde la pestaña Actions de GitHub, los reportes se guardan como artefactos y se deben copiar a docs/evidencias/e4/ para completar la entrega.
+Trivy se ejecuta con el flujo de .github/workflows/trivy.yml en GitHub Actions: escanea las dependencias, los secretos y la configuración de infraestructura del repositorio, y construye y escanea las cuatro imágenes de Docker (ingesta, worker, modelos y tablero). Dos ajustes salieron al ejecutarlo: la versión 0.28.0 de la acción ya no existe en GitHub (en marzo de 2026 se comprometieron las etiquetas antiguas de esa acción), así que pasamos a la v0.36.0, y el Dockerfile del tablero copia la carpeta data/clean, que no se versiona por contener datos reales, por lo que el flujo la crea vacía para poder construir la imagen. Con eso la corrida terminó en verde y los cinco reportes quedaron en docs/evidencias/e4/ (trivy-repo.txt y un trivy-img por servicio).
+
+Sobre el repositorio: No reportó secretos. Encontró una vulnerabilidad media en requirements.txt y 7 configuraciones inseguras: en cuatro Dockerfiles (el general, ingesta, tablero y worker) falta indicar un usuario sin privilegios (DS-0002, alta); en la plantilla de CloudFormation de la instancia no se exige token para el servicio de metadatos IMDS (AWS-0028, alta); y el despliegue de modelos en Kubernetes corre con el contexto de seguridad por defecto, con sistema de archivos escribible y sin perfil seccomp (KSV-0118 y KSV-0014, altas, y KSV-0104, media).
+
+Sobre las imágenes: Ninguna tiene vulnerabilidades críticas en el sistema operativo. Las cuatro comparten la misma base (python:3.12-slim sobre Debian 13.8) y cada una reporta 54 vulnerabilidades altas del sistema, la mayoría en paquetes de Debian que todavía no tienen corrección publicada, así que dependen de que la imagen base se actualice. En paquetes de Python, las imágenes de ingesta y worker no reportan nada; la de modelos reporta 5 altas, y la del tablero 30 (25 altas y 5 críticas), casi todas de Pillow 12.3.0, que se corrige en la 13.0.0, y de PyArrow 21.0.0, que se corrige en la 23.0.1. Coincide con lo que ya había encontrado pip-audit.
+
+No corregimos estos hallazgos antes de la entrega, y lo decimos tal cual. Los de Python (Pillow, PyArrow y Streamlit) quedan en el plan de actualización con prueba de interfaz, porque Streamlit cambia el HTML interno que usa nuestro estilo. Los de configuración tienen arreglos pequeños y conocidos: agregar USER sin privilegios en los Dockerfiles, exigir IMDSv2 en la plantilla de la instancia y endurecer el contexto de seguridad del despliegue de Kubernetes. Quedan en la matriz de riesgos con prioridad.
 
 ## 6. Matriz de riesgos
 
@@ -114,15 +136,17 @@ La probabilidad y el impacto van de 1 (bajo) a 3 (alto), y la prioridad es su pr
 
 | # | Riesgo | Prob. | Impacto | Prioridad | Mitigación |
 |---|---|---|---|---|---|
-| 1 | Puertos 8000, 8010 y 8501 abiertos a todo internet | 3 | 3 | 9 | Proxy en 443 y cierre de los demás puertos (e4_seguridad.sh tls y cerrar) |
+| 1 | Puertos 8000, 8010 y 8501 abiertos a todo internet | 3 | 3 | 9 | Mitigado el 30 de nov: proxy en 443 y cierre de los demás puertos (e4_seguridad.sh tls y cerrar), con evidencia |
 | 2 | Secretos en el código o en la imagen (contraseña de PostgreSQL, clave de la API) | 2 | 3 | 6 | Secrets Manager con KMS, variables obligatorias, .env con permisos 600 fuera de Git |
 | 3 | Datos reales de la empresa expuestos en el bucket o en el repositorio | 2 | 3 | 6 | SSE-KMS, política solo TLS, bloqueo de acceso público, repositorio privado y solo una muestra versionada |
-| 4 | Dependencias con vulnerabilidades conocidas (48 en Streamlit, Pillow y PyArrow) | 3 | 2 | 6 | Trivy y pip-audit en cada cambio; actualizar Streamlit a 1.54 o superior con pruebas de interfaz |
+| 4 | Dependencias con vulnerabilidades conocidas (48 en Streamlit, Pillow y PyArrow; 5 críticas en la imagen del tablero) | 3 | 2 | 6 | Trivy y pip-audit en cada cambio; actualizar Pillow a 13.0, PyArrow a 23.0.1 y Streamlit a 1.54 o superior con pruebas de interfaz |
 | 5 | Datos de entrada con errores lógicos que contaminan los modelos | 3 | 2 | 6 | Reglas Pydantic que bloquean el archivo y limpieza del worker con filas rechazadas y motivo |
 | 6 | Caída o cambio de IP de la única instancia EC2 | 2 | 2 | 4 | Servicio con reinicio automático; mejora: IP elástica o balanceador |
 | 7 | Decidir con un modelo que no supera a una regla simple | 2 | 3 | 6 | Backtesting contra el ingenuo, pruebas de significancia y reporte honesto; el clasificador se usa solo para ordenar casos |
 | 8 | Gasto de nube fuera del presupuesto de 0 a 5 dólares | 1 | 2 | 2 | Alerta de presupuesto activa y recursos pequeños; apagar lo que no se use tras la calificación |
+| 9 | Contenedores corriendo como root y plantilla de la instancia sin IMDSv2 (hallazgos de Trivy) | 2 | 2 | 4 | Agregar USER sin privilegios, exigir token IMDSv2 y endurecer el contexto de seguridad en Kubernetes |
+| 10 | Paquetes del sistema de la imagen base con vulnerabilidades altas sin corrección publicada | 2 | 2 | 4 | Reconstruir las imágenes con la base actualizada cada semana y volver a correr Trivy |
 
-## 7. Evidencia pendiente de capturar
+## 7. Evidencia y pendientes
 
-Para cerrar E4 hay que ejecutar en CloudShell, con el usuario IAM, los comandos kms, secretos, tls y estado del script, probar el tablero por https, ejecutar cerrar y volver a correr estado para capturar las reglas del grupo de seguridad con solo el 443, el cifrado del bucket y los secretos. También hay que lanzar el flujo de Trivy y guardar sus reportes en docs/evidencias/e4/. Mientras no se ejecuten, el documento habla de ellos como preparados y no como logrados.
+La evidencia de esta entrega está en docs/evidencias/e4/: las capturas de AWS (nginx con TLS, cierre de puertos, estado del bucket y de la llave, rotación y las pruebas desde el navegador) y los cinco reportes de Trivy. Lo que queda abierto, y que declaramos como tal: el certificado es autofirmado, el disco raíz de la instancia no está cifrado, y los hallazgos de Trivy y de pip-audit descritos arriba están documentados y priorizados pero todavía sin corregir. No aparece en este documento ningún resultado que no se haya ejecutado.

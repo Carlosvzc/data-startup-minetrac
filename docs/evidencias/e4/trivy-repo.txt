@@ -1,0 +1,206 @@
+
+Report Summary
+
+┌─────────────────────────────┬────────────────┬─────────────────┬─────────┬───────────────────┐
+│           Target            │      Type      │ Vulnerabilities │ Secrets │ Misconfigurations │
+├─────────────────────────────┼────────────────┼─────────────────┼─────────┼───────────────────┤
+│ requirements.txt            │      pip       │        1        │    -    │         -         │
+├─────────────────────────────┼────────────────┼─────────────────┼─────────┼───────────────────┤
+│ Dockerfile                  │   dockerfile   │        -        │    -    │         1         │
+├─────────────────────────────┼────────────────┼─────────────────┼─────────┼───────────────────┤
+│ Dockerfile.ingesta          │   dockerfile   │        -        │    -    │         1         │
+├─────────────────────────────┼────────────────┼─────────────────┼─────────┼───────────────────┤
+│ Dockerfile.modelos          │   dockerfile   │        -        │    -    │         0         │
+├─────────────────────────────┼────────────────┼─────────────────┼─────────┼───────────────────┤
+│ Dockerfile.tablero          │   dockerfile   │        -        │    -    │         1         │
+├─────────────────────────────┼────────────────┼─────────────────┼─────────┼───────────────────┤
+│ Dockerfile.worker           │   dockerfile   │        -        │    -    │         1         │
+├─────────────────────────────┼────────────────┼─────────────────┼─────────┼───────────────────┤
+│ infra/minetrac-reales.json  │ cloudformation │        -        │    -    │         1         │
+├─────────────────────────────┼────────────────┼─────────────────┼─────────┼───────────────────┤
+│ k8s/modelos-deployment.yaml │   kubernetes   │        -        │    -    │         3         │
+├─────────────────────────────┼────────────────┼─────────────────┼─────────┼───────────────────┤
+│ k8s/modelos-service.yaml    │   kubernetes   │        -        │    -    │         0         │
+└─────────────────────────────┴────────────────┴─────────────────┴─────────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+For OSS Maintainers: VEX Notice
+--------------------------------
+If you're an OSS maintainer and Trivy has detected vulnerabilities in your project that you believe are not actually exploitable, consider issuing a VEX (Vulnerability Exploitability eXchange) statement.
+VEX allows you to communicate the actual status of vulnerabilities in your project, improving security transparency and reducing false positives for your users.
+Learn more and start using VEX: https://trivy.dev/docs/v0.70/guide/supply-chain/vex/repo#publishing-vex-documents
+
+To disable this notice, set the TRIVY_DISABLE_VEX_NOTICE environment variable.
+
+
+requirements.txt (pip)
+======================
+Total: 1 (MEDIUM: 1, HIGH: 0, CRITICAL: 0)
+
+┌───────────┬────────────────┬──────────┬────────┬───────────────────┬───────────────┬────────────────────────────────────────────────────────────┐
+│  Library  │ Vulnerability  │ Severity │ Status │ Installed Version │ Fixed Version │                           Title                            │
+├───────────┼────────────────┼──────────┼────────┼───────────────────┼───────────────┼────────────────────────────────────────────────────────────┤
+│ streamlit │ CVE-2026-33682 │ MEDIUM   │ fixed  │ 1.51.0            │ 1.54.0        │ Unauthenticated SSRF Vulnerability in Streamlit on Windows │
+│           │                │          │        │                   │               │ (NTLM Credential Exposure)                                 │
+│           │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-33682                 │
+└───────────┴────────────────┴──────────┴────────┴───────────────────┴───────────────┴────────────────────────────────────────────────────────────┘
+
+Dockerfile (dockerfile)
+=======================
+Tests: 24 (SUCCESSES: 23, FAILURES: 1)
+Failures: 1 (MEDIUM: 0, HIGH: 1, CRITICAL: 0)
+
+DS-0002 (HIGH): Specify at least 1 USER command in Dockerfile with non-root user as argument
+════════════════════════════════════════
+Running containers with 'root' user can lead to a container escape situation. It is a best practice to run containers as non-root users, which can be done by adding a 'USER' statement to the Dockerfile.
+
+See https://avd.aquasec.com/misconfig/ds-0002
+────────────────────────────────────────
+
+
+
+Dockerfile.ingesta (dockerfile)
+===============================
+Tests: 24 (SUCCESSES: 23, FAILURES: 1)
+Failures: 1 (MEDIUM: 0, HIGH: 1, CRITICAL: 0)
+
+DS-0002 (HIGH): Specify at least 1 USER command in Dockerfile with non-root user as argument
+════════════════════════════════════════
+Running containers with 'root' user can lead to a container escape situation. It is a best practice to run containers as non-root users, which can be done by adding a 'USER' statement to the Dockerfile.
+
+See https://avd.aquasec.com/misconfig/ds-0002
+────────────────────────────────────────
+
+
+
+Dockerfile.tablero (dockerfile)
+===============================
+Tests: 24 (SUCCESSES: 23, FAILURES: 1)
+Failures: 1 (MEDIUM: 0, HIGH: 1, CRITICAL: 0)
+
+DS-0002 (HIGH): Specify at least 1 USER command in Dockerfile with non-root user as argument
+════════════════════════════════════════
+Running containers with 'root' user can lead to a container escape situation. It is a best practice to run containers as non-root users, which can be done by adding a 'USER' statement to the Dockerfile.
+
+See https://avd.aquasec.com/misconfig/ds-0002
+────────────────────────────────────────
+
+
+
+Dockerfile.worker (dockerfile)
+==============================
+Tests: 24 (SUCCESSES: 23, FAILURES: 1)
+Failures: 1 (MEDIUM: 0, HIGH: 1, CRITICAL: 0)
+
+DS-0002 (HIGH): Specify at least 1 USER command in Dockerfile with non-root user as argument
+════════════════════════════════════════
+Running containers with 'root' user can lead to a container escape situation. It is a best practice to run containers as non-root users, which can be done by adding a 'USER' statement to the Dockerfile.
+
+See https://avd.aquasec.com/misconfig/ds-0002
+────────────────────────────────────────
+
+
+
+infra/minetrac-reales.json (cloudformation)
+===========================================
+Tests: 36 (SUCCESSES: 35, FAILURES: 1)
+Failures: 1 (MEDIUM: 0, HIGH: 1, CRITICAL: 0)
+
+AWS-0028 (HIGH): Instance does not require IMDS access to require a token.
+════════════════════════════════════════
+IMDS v2 (Instance Metadata Service) introduced session authentication tokens which improve security when talking to IMDS.
+
+By default <code>aws_instance</code> resource sets IMDS session auth tokens to be optional.
+
+To fully protect IMDS you need to enable session tokens by using <code>metadata_options</code> block and its <code>http_tokens</code> variable set to <code>required</code>.
+
+
+See https://avd.aquasec.com/misconfig/aws-0028
+────────────────────────────────────────
+ infra/minetrac-reales.json:95-143
+────────────────────────────────────────
+  95 ┌     "DashboardReady": {
+  96 │       "Type": "AWS::EC2::Instance",
+  97 │       "Properties": {
+  98 │         "ImageId": {
+  99 │           "Ref": "AmiId"
+ 100 │         },
+ 101 │         "InstanceType": "t3.micro",
+ 102 │         "IamInstanceProfile": {
+ 103 └           "Ref": "Profile"
+ ...   
+────────────────────────────────────────
+
+
+
+k8s/modelos-deployment.yaml (kubernetes)
+========================================
+Tests: 39 (SUCCESSES: 36, FAILURES: 3)
+Failures: 3 (MEDIUM: 1, HIGH: 2, CRITICAL: 0)
+
+KSV-0014 (HIGH): Container 'modelos' of Deployment 'minetrac-modelos' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────
+ k8s/modelos-deployment.yaml:12-21
+────────────────────────────────────────
+  12 ┌         - name: modelos
+  13 │           image: minetrac-modelos:1.0
+  14 │           imagePullPolicy: IfNotPresent
+  15 │           ports: [{containerPort: 8010}]
+  16 │           readinessProbe: {httpGet: {path: /salud, port: 8010}, initialDelaySeconds: 3, periodSeconds: 5}
+  17 │           livenessProbe: {httpGet: {path: /salud, port: 8010}, initialDelaySeconds: 10, periodSeconds: 10}
+  18 │           resources:
+  19 │             requests: {cpu: 100m, memory: 192Mi}
+  20 │             limits: {cpu: 500m, memory: 512Mi}
+  21 └           securityContext: {runAsNonRoot: true, allowPrivilegeEscalation: false}
+────────────────────────────────────────
+
+
+KSV-0104 (MEDIUM): container "modelos" of deployment "minetrac-modelos" in "default" namespace should specify a seccomp profile
+════════════════════════════════════════
+A program inside the container can bypass Seccomp protection policies.
+
+See https://avd.aquasec.com/misconfig/ksv-0104
+────────────────────────────────────────
+ k8s/modelos-deployment.yaml:12-21
+────────────────────────────────────────
+  12 ┌         - name: modelos
+  13 │           image: minetrac-modelos:1.0
+  14 │           imagePullPolicy: IfNotPresent
+  15 │           ports: [{containerPort: 8010}]
+  16 │           readinessProbe: {httpGet: {path: /salud, port: 8010}, initialDelaySeconds: 3, periodSeconds: 5}
+  17 │           livenessProbe: {httpGet: {path: /salud, port: 8010}, initialDelaySeconds: 10, periodSeconds: 10}
+  18 │           resources:
+  19 │             requests: {cpu: 100m, memory: 192Mi}
+  20 │             limits: {cpu: 500m, memory: 512Mi}
+  21 └           securityContext: {runAsNonRoot: true, allowPrivilegeEscalation: false}
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): deployment minetrac-modelos in default namespace is using the default security context, which allows root privileges
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ k8s/modelos-deployment.yaml:10-21
+────────────────────────────────────────
+  10 ┌     spec:
+  11 │       containers:
+  12 │         - name: modelos
+  13 │           image: minetrac-modelos:1.0
+  14 │           imagePullPolicy: IfNotPresent
+  15 │           ports: [{containerPort: 8010}]
+  16 │           readinessProbe: {httpGet: {path: /salud, port: 8010}, initialDelaySeconds: 3, periodSeconds: 5}
+  17 │           livenessProbe: {httpGet: {path: /salud, port: 8010}, initialDelaySeconds: 10, periodSeconds: 10}
+  18 └           resources:
+  ..   
+────────────────────────────────────────
+
+

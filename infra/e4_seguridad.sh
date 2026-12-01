@@ -101,7 +101,7 @@ cerrar)
 estado)
   echo "== Grupo de seguridad =="; aws ec2 describe-security-groups --group-ids $SG --query 'SecurityGroups[0].IpPermissions[].[IpProtocol,FromPort,ToPort,IpRanges[0].CidrIp]' --output table
   echo "== Cifrado del bucket =="; aws s3api get-bucket-encryption --bucket $BUCKET --query 'ServerSideEncryptionConfiguration.Rules[0].ApplyServerSideEncryptionByDefault' --output table
-  echo "== Rotacion de la llave =="; aws kms get-key-rotation-status --key-id alias/minetrac --output table
+  echo "== Rotacion de la llave =="; aws kms get-key-rotation-status --key-id "$(aws kms describe-key --key-id alias/minetrac --query KeyMetadata.KeyId --output text)" --output table
   echo "== Secretos (solo nombres) =="; aws secretsmanager list-secrets --query 'SecretList[?starts_with(Name,`minetrac/`)].[Name,KmsKeyId]' --output table;;
 *) sed -n 2,9p "$0";;
 esac

@@ -189,10 +189,13 @@ st.markdown('<div class="mt-context"><span>' + safe(date_label(period[0])) + ' a
             + str(mm.camion_id.nunique()) + ' camiones</span><span>' + safe(system) + '</span><span>'
             + f"{k['con_monto']:,}" + ' de ' + f"{k['intervenciones']:,}" + ' con monto anotado</span></div>', unsafe_allow_html=True)
 
-_nombres = ['Vista general', 'Alertas y reportes', 'Mantenimiento y refacciones', 'Ciclos', 'Flota y operación'] + (['Libreta de taller'] if SHOW_LIB else []) + ['Predicción', 'Calidad de datos', 'Explorar datos']
+_nombres = ['Vista general', 'Alertas y reportes', 'Mantenimiento y refacciones', 'Ciclos', 'Flota y operación', 'Ingesta en vivo'] + (['Libreta de taller'] if SHOW_LIB else []) + ['Predicción', 'Calidad de datos', 'Explorar datos']
 _tabs = st.tabs(_nombres)
-overview, alerts_tab, maintenance, cycles, fleet = _tabs[:5]
-taller = _tabs[5] if SHOW_LIB else None
+overview, alerts_tab, maintenance, cycles, fleet, live = _tabs[:6]
+taller = _tabs[6] if SHOW_LIB else None
+with live:
+    import ingesta_vivo
+    ingesta_vivo.mostrar()
 pred, quality, detail = _tabs[-3:]
 
 with overview:

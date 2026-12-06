@@ -1,0 +1,12 @@
+equipo_id,fecha,sistema,tipo_evento,monto_mxn
+C5,2026-11-24,motor,falla,18400
+C5,2026-11-26,frenos,servicio,3200
+C7,2026-11-25,transmisión,falla,26500
+C3,2026-11-27,llantas,servicio,9800
+C1,2026-11-28,eléctrico,falla,4100
+C4,2026-11-30,hidráulico,falla,
+C2,2026-12-01,motor,servicio,5600
+C6,2026-12-01,frenos,falla,7300
+XX,2026-12-02,motor,falla,1200
+C5,2027-03-01,motor,falla,500
+C1,2026-11-28,eléctrico,falla,4100

@@ -11,9 +11,9 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 ROOT=Path(__file__).resolve().parents[1]
 ENTREGA=sys.argv[1] if len(sys.argv)>1 else 'E1'
-FUENTE={'E1':'E1-dashboard.md','E2':'E2-informe.md','E3':'E3-modelos.md','E4':'E4-auditoria.md'}[ENTREGA]
-TITULO={'E1':'Dashboard empresarial','E2':'Cimientos en la nube','E3':'Inteligencia en producción','E4':'Blindaje y validación honesta'}[ENTREGA]
-INCRUSTAR={'E1':('evidencias/tablero/','evidencias/iam_rol'),'E2':('evidencias/e2/','arquitectura_e2'),'E3':('evidencias/e3/','arquitectura_e2'),'E4':('evidencias/e4/',)}[ENTREGA]
+FUENTE={'E1':'E1-dashboard.md','E2':'E2-informe.md','E3':'E3-modelos.md','E4':'E4-auditoria.md','E5':'E5-manual-tecnico.md'}[ENTREGA]
+TITULO={'E1':'Dashboard empresarial','E2':'Cimientos en la nube','E3':'Inteligencia en producción','E4':'Blindaje y validación honesta','E5':'Demo Day y manual técnico'}[ENTREGA]
+INCRUSTAR={'E1':('evidencias/tablero/','evidencias/iam_rol'),'E2':('evidencias/e2/','arquitectura_e2'),'E3':('evidencias/e3/','arquitectura_e2'),'E4':('evidencias/e4/',),'E5':('evidencias/e5/',)}[ENTREGA]
 def buscar_fuente(candidatas):
     for c in candidatas:
         if Path(c).exists():
@@ -30,7 +30,11 @@ styles.add(ParagraphStyle(name='BodyL',fontName='Arial',alignment=TA_LEFT,fontSi
 styles.add(ParagraphStyle(name='TitleX',fontName='ArialBold',fontSize=25,leading=31,spaceAfter=20,textColor=colors.HexColor('#000000')))
 styles.add(ParagraphStyle(name='H2X',fontName='ArialBold',fontSize=15,leading=19,spaceBefore=16,spaceAfter=10,keepWithNext=True,textColor=colors.HexColor('#000000')))
 styles.add(ParagraphStyle(name='H3X',fontName='ArialBold',fontSize=11,leading=15,spaceBefore=12,spaceAfter=8,keepWithNext=True,textColor=colors.black))
-blocks=(ROOT/'docs'/FUENTE).read_text(encoding='utf-8').split('\n\n')
+import re as _re
+_txt=(ROOT/'docs'/FUENTE).read_text(encoding='utf-8')
+_txt=_re.sub(r'\n```\n(.*?)\n```\n?',lambda m:'\n\n@@CODE@@'+m.group(1)+'\n\n',_txt,flags=_re.S)
+_txt=_re.sub(r'(?m)^(#{1,3} [^\n]*)\n(?=\S)',r'\1\n\n',_txt)
+blocks=_txt.split('\n\n')
 story=portada(ENTREGA,'Arial','ArialBold');web=[]
 for b in blocks:
  b=b.strip()
@@ -44,6 +48,14 @@ for b in blocks:
   iw,ih=PILImage.open(path).size
   ancho=min(475,640*iw/ih);img=Image(str(path),width=ancho,height=ancho*ih/iw);img.keepWithNext=True;gap=Spacer(1,10);gap.keepWithNext=True;story.extend([img,gap])
   web.append('<img src="data:image/'+('jpeg' if path.suffix.lower()=='.jpg' else 'png')+';base64,'+base64.b64encode(path.read_bytes()).decode()+'" alt="Gráfica">')
+ elif b.startswith('@@CODE@@'):
+  cs=ParagraphStyle('Cod',fontName='Arial',fontSize=8,leading=11,leftIndent=8,spaceAfter=10,textColor=colors.black)
+  story.append(Paragraph(html.escape(b[8:]).replace('\n','<br/>').replace('  ','&nbsp;&nbsp;'),cs))
+ elif b.startswith('- '):
+  ls=ParagraphStyle('Li',fontName='Arial',fontSize=10,leading=14,leftIndent=14,bulletIndent=2,spaceAfter=4,textColor=colors.black)
+  for l in b.split('\n'):
+   story.append(Paragraph(_re.sub(r'\*\*(.+?)\*\*',r'<b>\1</b>',html.escape(l[2:])).replace('`',''),ls,bulletText='•'))
+  story.append(Spacer(1,6))
  elif b.startswith('|'):
   filas=[[c.strip() for c in l.strip().strip('|').split('|')] for l in b.split('\n') if not re.match(r'^\|[\s\-|]+\|$',l.strip())]
   ce=ParagraphStyle('CeldaT',fontName='Arial',fontSize=8,leading=10,textColor=colors.black);ch=ParagraphStyle('CeldaH',fontName='ArialBold',fontSize=8,leading=10,textColor=colors.black)

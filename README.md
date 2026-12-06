@@ -19,7 +19,9 @@ Tecnológico Nacional de México campus Colima · Ingeniería en Inteligencia Ar
 | E1 Dashboard | [docs/E1-dashboard.md](docs/E1-dashboard.md) · [Informe PDF](docs/E1-informe.pdf) · [Matriz de evidencia](docs/matriz_E1.md) |
 | E2 Cimientos en la nube | [docs/E2-arquitectura.md](docs/E2-arquitectura.md) · [Informe PDF](docs/E2-informe.pdf) · `docker compose up --build` · `python scripts/pipeline_e2.py` |
 | Analítica de Datos · Avance 1 | [notebooks/Avance1_EDA_MineTrac.ipynb](notebooks/Avance1_EDA_MineTrac.ipynb) |
-| E3 a E5 | entregas posteriores |
+| E3 Inteligencia en producción | [docs/E3-modelos.md](docs/E3-modelos.md) · [Informe PDF](docs/E3-informe.pdf) |
+| E4 Blindaje y validación | [docs/E4-auditoria.md](docs/E4-auditoria.md) · [Informe PDF](docs/E4-informe.pdf) |
+| E5 Demo Day | [Manual técnico](docs/E5-manual-tecnico.md) · [PDF](docs/E5-informe.pdf) · [Pitch y demo en vivo](docs/E5-pitch-demo.md) · costos: `python scripts/costos_saas.py` · demo en vivo: pestaña **Ingesta en vivo** + `infra/e5_demo_vivo.sh` |
 
 ## Datos
 | Dato | Estado | Archivo |

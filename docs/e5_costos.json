@@ -1,0 +1,174 @@
+{
+  "tipo_cambio_mxn_por_usd": 18.5,
+  "precios_mxn": {
+    "Esencial": 990,
+    "Estándar": 1990,
+    "Pro": 2990
+  },
+  "escenarios": {
+    "1": {
+      "detalle_usd": [
+        [
+          "EC2 t3.micro (tablero, ingesta, worker y PostgreSQL en contenedor)",
+          7.59
+        ],
+        [
+          "Disco EBS 20 GB",
+          1.6
+        ],
+        [
+          "IPv4 pública",
+          3.65
+        ],
+        [
+          "Llave KMS",
+          1.0
+        ],
+        [
+          "Secretos (2)",
+          0.8
+        ],
+        [
+          "S3 (1 GB)",
+          0.02
+        ],
+        [
+          "SQS (dentro del nivel gratuito)",
+          0.0
+        ]
+      ],
+      "costo_usd": 14.66,
+      "costo_mxn": 271.21,
+      "costo_por_cliente_mxn": 271.21,
+      "margen": {
+        "Esencial": {
+          "margen_mxn": 718.79,
+          "margen_pct": 72.6
+        },
+        "Estándar": {
+          "margen_mxn": 1718.79,
+          "margen_pct": 86.4
+        },
+        "Pro": {
+          "margen_mxn": 2718.79,
+          "margen_pct": 90.9
+        }
+      }
+    },
+    "10": {
+      "detalle_usd": [
+        [
+          "EC2 t3.medium (todo el sistema)",
+          30.37
+        ],
+        [
+          "Disco EBS 60 GB",
+          4.8
+        ],
+        [
+          "IPv4 pública",
+          3.65
+        ],
+        [
+          "Llaves KMS (1 por cliente)",
+          10.0
+        ],
+        [
+          "Secretos (2)",
+          0.8
+        ],
+        [
+          "S3 (10 GB)",
+          0.23
+        ],
+        [
+          "SQS (1 millón de mensajes)",
+          0.4
+        ]
+      ],
+      "costo_usd": 50.25,
+      "costo_mxn": 929.62,
+      "costo_por_cliente_mxn": 92.96,
+      "margen": {
+        "Esencial": {
+          "margen_mxn": 897.04,
+          "margen_pct": 90.6
+        },
+        "Estándar": {
+          "margen_mxn": 1897.04,
+          "margen_pct": 95.3
+        },
+        "Pro": {
+          "margen_mxn": 2897.04,
+          "margen_pct": 96.9
+        }
+      }
+    },
+    "100": {
+      "detalle_usd": [
+        [
+          "EC2 t3.large × 2 (tablero y workers)",
+          121.47
+        ],
+        [
+          "Balanceador de carga (ALB)",
+          22.43
+        ],
+        [
+          "RDS PostgreSQL db.t3.medium Multi-AZ",
+          99.28
+        ],
+        [
+          "Almacenamiento RDS 200 GB",
+          46.0
+        ],
+        [
+          "Disco EBS 2 × 30 GB",
+          4.8
+        ],
+        [
+          "IPv4 públicas (2)",
+          7.3
+        ],
+        [
+          "Llaves KMS (1 por cliente)",
+          100.0
+        ],
+        [
+          "Secretos (4)",
+          1.6
+        ],
+        [
+          "S3 (100 GB)",
+          2.3
+        ],
+        [
+          "SQS (10 millones de mensajes)",
+          4.0
+        ]
+      ],
+      "costo_usd": 409.18,
+      "costo_mxn": 7569.83,
+      "costo_por_cliente_mxn": 75.7,
+      "margen": {
+        "Esencial": {
+          "margen_mxn": 914.3,
+          "margen_pct": 92.4
+        },
+        "Estándar": {
+          "margen_mxn": 1914.3,
+          "margen_pct": 96.2
+        },
+        "Pro": {
+          "margen_mxn": 2914.3,
+          "margen_pct": 97.5
+        }
+      }
+    }
+  },
+  "punto_equilibrio_clientes": {
+    "Esencial": 0.27,
+    "Estándar": 0.14,
+    "Pro": 0.09
+  }
+}

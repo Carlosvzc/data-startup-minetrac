@@ -20,10 +20,15 @@ def test_semaforo_un_estado_por_camion_y_ordenado():
     assert orden == sorted(orden)
 
 
-def test_semaforo_coherente_con_alertas():
+def test_semaforo_reglas():
     m = _mant(); corte = alr.fecha_corte(m); al = alr.calcular(m, corte)
     for f in inicio.semaforo(m, al, corte):
-        sev = set(al[al.camion_id == f['camion']].severidad)
-        assert (f['estado'] == 'rojo') == ('Alta' in sev)
-        assert (f['estado'] == 'amarillo') == ('Alta' not in sev and 'Media' in sev)
-        assert (f['estado'] == 'verde') == (not ({'Alta', 'Media'} & sev))
+        a = al[al.camion_id == f['camion']]
+        if f['n90'] == 0:
+            assert f['estado'] == 'gris'
+        elif ((a.severidad == 'Alta') & (a.tipo != 'Servicio preventivo')).any():
+            assert f['estado'] == 'rojo'
+        elif a.severidad.isin(['Alta', 'Media']).any():
+            assert f['estado'] == 'amarillo'
+        else:
+            assert f['estado'] == 'verde'

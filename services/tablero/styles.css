@@ -147,3 +147,5 @@ footer{visibility:hidden}
 .mt-guia{font-size:15px;line-height:1.6;color:#2f3a43}
 
 .mt-side-nota{font-size:12.5px;line-height:1.45;color:#a9b8c6;margin:10px 2px 0;padding:8px 10px;border-left:3px solid var(--gold);background:rgba(255,255,255,.04);border-radius:6px}
+
+.mt-semres-gris{border-left-color:#8a959e}.mt-truck-gris{border-left-color:#8a959e}.mt-truck-gris .mt-truck-top i{background:#8a959e}

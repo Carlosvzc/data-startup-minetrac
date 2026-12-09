@@ -20,9 +20,42 @@ def _leer(e):
     return jobs, ev
 
 
+PLANTILLA = 'equipo_id,fecha,sistema,tipo_evento,monto_mxn\nC1,2026-12-01,motor,servicio,1500\n'
+
+
+def _subir(nombre, contenido):
+    """Manda el archivo a la API de ingesta de este servidor. Devuelve (respuesta, error)."""
+    clave = os.environ.get('INGESTA_API_KEY', '')
+    if not clave:
+        return None, 'Este servidor todavía no tiene configurada la clave de la API de ingesta.'
+    import requests
+    try:
+        r = requests.post(os.environ.get('INGESTA_URL', 'http://127.0.0.1:8000').rstrip('/') + '/ingesta', headers={'X-API-Key': clave},
+                          files={'archivo': (nombre, contenido, 'text/csv')}, timeout=30)
+    except Exception:
+        return None, 'No pudimos comunicarnos con el servicio de ingesta. Avisa al responsable.'
+    if r.status_code >= 400:
+        return None, 'El servicio rechazó el archivo (código ' + str(r.status_code) + '). Revisa que sea un CSV con las columnas de la plantilla.'
+    return r.json(), None
+
+
 def mostrar():
-    st.subheader('Datos que llegan en vivo')
-    st.caption('Cada archivo que se sube a la API de ingesta pasa por la cola, el worker lo limpia y aquí aparece en segundos.')
+    st.subheader('Datos nuevos')
+    st.caption('Sube aquí los trabajos nuevos. El sistema revisa cada fila, guarda las buenas y te dice cuáles no pudo usar; abajo ves el resultado en segundos.')
+    with st.container(border=True):
+        st.markdown('**Subir un archivo**')
+        st.caption('Formato CSV con las columnas: equipo_id, fecha, sistema, tipo_evento, monto_mxn (el monto puede ir vacío). Máximo 5 MB.')
+        st.download_button('Descargar plantilla de ejemplo', PLANTILLA.encode('utf-8'), 'plantilla_datos_nuevos.csv', 'text/csv', key='plantilla')
+        arch = st.file_uploader('Archivo CSV', type=['csv'], key='subida_csv', label_visibility='collapsed')
+        if st.button('Enviar al sistema', disabled=arch is None, key='subida_btn', type='primary'):
+            if arch.size > 5 * 1024 * 1024:
+                st.error('El archivo pesa más de 5 MB.')
+            else:
+                resp, err = _subir(arch.name, arch.getvalue())
+                if err:
+                    st.error(err)
+                else:
+                    st.success(f'Recibimos {resp.get("filas_recibidas", "?")} filas. En unos segundos aparecen abajo con cuántas quedaron limpias y cuántas se rechazaron.')
     try:
         e = _motor()
     except Exception:

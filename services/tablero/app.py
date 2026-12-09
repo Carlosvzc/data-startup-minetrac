@@ -116,6 +116,7 @@ with st.sidebar:
     st.markdown('<div class="mt-brand"><span>⛏</span>MineTrac</div><div class="mt-sidebar-sub">CONTROL DE MAQUINARIA</div>'
                 '<div class="mt-side-estado"><i class="mt-dot"></i><div><b>' + ('Filtros activos: ' + str(_activos) if _activos else 'Flota completa') + '</b>'
                 '<small>' + ('Datos conectados a AWS' if mode == 's3' else 'Demostración local') + '</small></div></div>', unsafe_allow_html=True)
+    st.markdown('<div class="mt-side-nota">Los filtros cambian Gastos, Reparaciones y Más. Inicio siempre muestra toda la flota; el PDF de Alertas usa estos filtros.</div>', unsafe_allow_html=True)
     st.markdown('<div class="mt-side-titulo"><span>◷</span>Periodo</div>', unsafe_allow_html=True)
     with st.container(border=True):
         period = st.date_input('Periodo de análisis', value=(begin, end), min_value=begin, max_value=end, key='period', format='DD/MM/YYYY')
@@ -134,7 +135,7 @@ with st.sidebar:
         st.markdown('<div class="mt-side-user"><i>' + safe(str(st.session_state.get('usuario', '?'))[:1].upper()) + '</i><span>' + safe(st.session_state.get('usuario', '')) + '</span></div>', unsafe_allow_html=True)
         if st.button('Cerrar sesión', width='stretch'):
             st.session_state.clear(); st.rerun()
-    st.markdown('<div class="mt-side-pie">MineTrac · Evidencia 1<br>Importes en MXN</div>', unsafe_allow_html=True)
+    st.markdown('<div class="mt-side-pie">MineTrac · Máquinas Centella<br>Importes en MXN</div>', unsafe_allow_html=True)
 
 _corte = alr.fecha_corte(mant)
 _alertas = alr.calcular(mant, _corte)
@@ -179,7 +180,7 @@ specs = [
     ('Intervenciones', f"{k['intervenciones']:,}", 'Reparaciones y servicios registrados', 'Cada intervención cuenta una vez, aunque toque varios sistemas.'),
     ('Gasto registrado', money(k['gasto_mxn']), 'MXN con monto anotado (parcial)', 'Sumamos los montos anotados. Los faltantes quedan vacíos; el gasto sigue siendo parcial.'),
     ('Costo promedio', '$' + f"{k['promedio_mxn']:,.0f}" if k['promedio_mxn'] is not None else 'Sin base', 'Por intervención con monto', 'Gasto registrado dividido entre las intervenciones que tienen monto.'),
-    ('Repeticiones / 100 interv.', f"{k['pct_reincidencia']:.1f}", 'Mismo componente en hasta 30 días', 'Razón: repeticiones por componente y fecha divididas entre intervenciones. No es porcentaje de intervenciones fallidas ni mide fallas confirmadas.'),
+    ('Repeticiones por 100', f"{k['pct_reincidencia']:.1f}", 'Mismo componente en hasta 30 días', 'Razón: repeticiones por componente y fecha divididas entre intervenciones. No es porcentaje de intervenciones fallidas ni mide fallas confirmadas.'),
 ]
 for col, (label, value, note, help_text) in zip(cards, specs):
     with col:
@@ -189,14 +190,26 @@ st.markdown('<div class="mt-context"><span>' + safe(date_label(period[0])) + ' a
             + str(mm.camion_id.nunique()) + ' camiones</span><span>' + safe(system) + '</span><span>'
             + f"{k['con_monto']:,}" + ' de ' + f"{k['intervenciones']:,}" + ' con monto anotado</span></div>', unsafe_allow_html=True)
 
-_nombres = ['Vista general', 'Alertas y reportes', 'Mantenimiento y refacciones', 'Ciclos', 'Flota y operación', 'Ingesta en vivo'] + (['Libreta de taller'] if SHOW_LIB else []) + ['Predicción', 'Calidad de datos', 'Explorar datos']
+with st.expander('¿Cómo uso este tablero?'):
+    st.markdown('<div class="mt-guia"><b>1.</b> Empieza en <b>Inicio</b>: cada camión tiene un color. Rojo es atender pronto, amarillo es revisar esta semana y verde es sin pendientes.<br>'
+                '<b>2.</b> Para ver otro periodo, un camión o un sistema, usa los <b>filtros de la barra izquierda</b>. Cambian los números y las gráficas de las pestañas Gastos, Reparaciones y Más.<br>'
+                '<b>3.</b> En <b>Alertas y reportes</b> descargas el PDF para el taller o lo mandas por correo.<br>'
+                '<b>4.</b> Para agregar trabajos nuevos, entra a <b>Datos nuevos</b> y sube el archivo: el sistema lo revisa y te dice qué filas no pudo usar.<br>'
+                '<b>5.</b> Si algo no se entiende, pasa el cursor sobre el símbolo <b>?</b> de cada indicador. Las cifras en blanco son datos que la empresa aún no ha capturado.</div>', unsafe_allow_html=True)
+_nombres = ['Inicio', 'Alertas y reportes', 'Gastos', 'Reparaciones', 'Mis camiones'] + (['Libreta de taller'] if SHOW_LIB else []) + ['Qué esperar', 'Datos nuevos', 'Más']
 _tabs = st.tabs(_nombres)
-overview, alerts_tab, maintenance, cycles, fleet, live = _tabs[:6]
-taller = _tabs[6] if SHOW_LIB else None
+inicio_tab, alerts_tab, overview, maintenance, fleet = _tabs[:5]
+taller = _tabs[5] if SHOW_LIB else None
+pred, live, mas = _tabs[-3:]
+with mas:
+    st.caption('Análisis técnicos y revisión de datos.')
+    cycles, quality, detail = st.tabs(['Ritmo del taller (FFT)', 'Calidad de los datos', 'Tabla de datos'])
+with inicio_tab:
+    import inicio
+    inicio.mostrar(mant, _alertas, _corte, date_label)
 with live:
     import ingesta_vivo
     ingesta_vivo.mostrar()
-pred, quality, detail = _tabs[-3:]
 
 with overview:
     st.subheader('Qué cuesta y dónde se concentra')

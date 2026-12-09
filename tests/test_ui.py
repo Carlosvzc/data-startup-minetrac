@@ -30,7 +30,7 @@ def test_ui_alcance_solo_camiones():
  assert [m.value for m in a.metric][:4]==['257','$928,832','$12,384','26.8']
  assert len(a.metric)==8 and a.metric[6].value=='0.10'   # 4 tarjetas + 4 de la predicción (R² = 0.10)
  assert len(a.get("plotly_chart"))==11
- assert [t.label for t in a.tabs]==['Vista general','Alertas y reportes','Mantenimiento y refacciones','Ciclos','Flota y operación','Ingesta en vivo','Predicción','Calidad de datos','Explorar datos']
+ assert [t.label for t in a.tabs]==['Inicio','Alertas y reportes','Gastos','Reparaciones','Mis camiones','Qué esperar','Datos nuevos','Más','Ritmo del taller (FFT)','Calidad de los datos','Tabla de datos']
  a.multiselect(key='trucks').set_value(['C5']).run()
  assert not a.exception and a.metric[0].value=='57'
 

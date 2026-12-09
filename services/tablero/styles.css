@@ -126,3 +126,24 @@ footer{visibility:hidden}
 .mt-login h2{color:#fff!important;margin:0 0 6px!important;padding:0}.mt-login p{color:#c4ccd2;margin:0;font-size:16px}
 [data-testid="stSidebar"] [data-testid="stDateInput"] input{font-size:14px;padding-left:10px;padding-right:6px}
 [data-testid="stSidebar"] .mt-dot{margin-top:2px}
+
+/* Inicio: semáforo por camión */
+.mt-semres{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 20px;box-shadow:var(--sh);display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;border-left:8px solid var(--mist);margin-bottom:14px}
+.mt-semres b{font-family:"Barlow Condensed",sans-serif;font-size:46px;line-height:1;font-weight:700;color:var(--ink)}
+.mt-semres span{font-weight:700;letter-spacing:.8px;text-transform:uppercase;font-size:13px;color:var(--steel)}
+.mt-semres-rojo{border-left-color:#c0392b}.mt-semres-amarillo{border-left-color:#e08e0b}.mt-semres-verde{border-left-color:#2e8b57}
+.mt-truck{background:var(--card);border:1px solid var(--line);border-left:8px solid var(--mist);border-radius:var(--r);padding:16px 20px;margin:0 0 14px;box-shadow:var(--sh);transition:transform .18s,box-shadow .18s}
+.mt-truck:hover{transform:translateY(-2px);box-shadow:var(--sh-h)}
+.mt-truck-rojo{border-left-color:#c0392b}.mt-truck-amarillo{border-left-color:#e08e0b}.mt-truck-verde{border-left-color:#2e8b57}
+.mt-truck-top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.mt-truck-top i{width:14px;height:14px;border-radius:50%;background:var(--mist);display:inline-block}
+.mt-truck-rojo .mt-truck-top i{background:#c0392b}.mt-truck-amarillo .mt-truck-top i{background:#e08e0b}.mt-truck-verde .mt-truck-top i{background:#2e8b57}
+.mt-truck-top b{font-family:"Barlow Condensed",sans-serif;font-size:28px;color:var(--ink);line-height:1}
+.mt-truck-top span{margin-left:auto;font-weight:700;font-size:12.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--steel)}
+.mt-truck p{margin:0 0 4px;font-size:15px;color:#2f3a43;line-height:1.45}
+.mt-truck small{display:block;color:#5d7084;font-size:13.5px;margin-bottom:8px}
+.mt-truck-pie{display:flex;gap:18px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px;font-size:13px;color:var(--steel)}
+.mt-truck-pie b{color:var(--ink)}
+.mt-guia{font-size:15px;line-height:1.6;color:#2f3a43}
+
+.mt-side-nota{font-size:12.5px;line-height:1.45;color:#a9b8c6;margin:10px 2px 0;padding:8px 10px;border-left:3px solid var(--gold);background:rgba(255,255,255,.04);border-radius:6px}

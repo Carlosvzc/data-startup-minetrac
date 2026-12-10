@@ -164,6 +164,7 @@ footer{visibility:hidden}
 /* tarjetas de indicadores: nunca cortan cifras ni títulos; pasan a 2 columnas cuando falta espacio */
 [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]){flex-wrap:wrap;row-gap:.9rem}
 [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"])>[data-testid="stColumn"]{flex:1 1 240px;min-width:240px}
-[data-testid="stMetricValue"]{font-size:clamp(30px,3.1vw,46px)!important;overflow:visible!important;white-space:normal!important;text-overflow:clip!important}
+[data-testid="stMetric"]{container-type:inline-size}
+[data-testid="stMetricValue"]{font-size:clamp(24px,17cqw,46px)!important;overflow:visible!important;white-space:normal!important;text-overflow:clip!important}
 [data-testid="stMetricValue"] *,[data-testid="stMetricLabel"] *{overflow:visible!important;white-space:normal!important;text-overflow:clip!important;word-break:normal}
 [data-testid="stMetricLabel"]{font-size:13px}

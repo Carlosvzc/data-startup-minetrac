@@ -45,7 +45,7 @@ def requerido(modo_almacenamiento: str) -> bool:
 # Token firmado con HMAC: usuario|vencimiento|firma. No contiene la contraseña. La clave de firma sale de
 # MINETRAC_SESION_SECRETO o, si no existe, de las cuentas configuradas (si cambian las cuentas, las sesiones caducan).
 COOKIE = 'minetrac_sesion'
-HORAS_SESION = 8
+HORAS_SESION = float(os.environ.get('MINETRAC_SESION_HORAS', 168))   # 7 días; se renueva al volver a entrar
 
 
 def _clave(tabla: dict[str, str]) -> bytes:

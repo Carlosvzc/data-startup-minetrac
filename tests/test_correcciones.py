@@ -55,7 +55,7 @@ def test_token_de_sesion():
     t = {'carlos': acceso.hash_clave('clave-larga-123')}
     tok = acceso.emitir('Carlos', t)
     assert acceso.validar(tok, t) == 'carlos'
-    assert acceso.validar(tok, t, ahora=time.time() + 9 * 3600) is None            # vence a las 8 h
+    assert acceso.validar(tok, t, ahora=time.time() + (acceso.HORAS_SESION + 1) * 3600) is None   # vence al cumplirse la vigencia
     assert acceso.validar(tok[:-1] + ('0' if tok[-1] != '0' else '1'), t) is None   # firma alterada
     assert acceso.validar(tok.replace('carlos', 'admin', 1), t) is None
     assert acceso.validar(None, t) is None and acceso.validar('basura', t) is None

@@ -30,6 +30,24 @@ def fmt_monto(v):
     return f"${v:,.0f}" if abs(v) < 1000 else f"${v / 1000:,.0f} mil"
 
 
+MESES_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+
+
+def eje_fechas_es(fig, fechas, n=7, mensual=False, hover='%d/%m/%Y'):
+    """Etiquetas de fecha en español (Plotly las pone en inglés según el navegador): ene 2025, 15 ene 25, etc."""
+    f = pd.to_datetime(pd.Series(fechas)).dropna()
+    if f.empty:
+        return fig
+    marcas = pd.DatetimeIndex(sorted(set(pd.date_range(f.min(), f.max(), periods=min(n, max(2, f.nunique()))).normalize())))
+    if mensual:
+        marcas = pd.DatetimeIndex(sorted(set(m.to_period('M').to_timestamp() for m in marcas)))
+        txt = [f'{MESES_ES[m.month - 1]} {m.year}' for m in marcas]
+    else:
+        txt = [f'{m.day} {MESES_ES[m.month - 1]} {str(m.year)[2:]}' for m in marcas]
+    fig.update_xaxes(tickmode='array', tickvals=list(marcas), ticktext=txt, hoverformat=hover)
+    return fig
+
+
 def _fmt_fecha(x):
     return pd.Timestamp(x).strftime('%d/%m/%Y')
 
@@ -85,7 +103,8 @@ def views(m):
                             customdata=np.stack([con.componente, con.costo_mxn_intervencion], axis=-1),
                             hovertemplate='%{y} · %{x|%d/%m/%Y}<br>%{customdata[0]}<br>$%{customdata[1]:,.0f} MXN<extra></extra>'))
     f2.update_yaxes(categoryorder='array', categoryarray=sorted(ev.camion_id.unique(), reverse=True), automargin=True)
-    f2.update_xaxes(title=None, nticks=7)
+    f2.update_xaxes(title=None)
+    eje_fechas_es(f2, ev_dia.fecha, 7)
     t2 = f"{int(ev.costo_mxn_intervencion.isna().sum())} de {len(ev)} intervenciones no tienen monto anotado"
     # 4) Intervenciones por mes
     mes = ev_dia.assign(mes=ev_dia.fecha.dt.to_period('M').dt.to_timestamp()).groupby('mes').size()
@@ -93,9 +112,10 @@ def views(m):
         mes = mes.reindex(pd.date_range(mes.index.min(), mes.index.max(), freq='MS'), fill_value=0)
         pico = mes.idxmax()
         f3 = go.Figure(go.Bar(x=mes.index, y=mes.values, marker_color=[GOLD if x == pico else SOFT for x in mes.index],
-                              hovertemplate='%{x|%b %Y}<br>Intervenciones: %{y}<extra></extra>'))
+                              hovertemplate='%{x|%m/%Y}<br>Intervenciones: %{y}<extra></extra>'))
         f3.update_yaxes(title='Intervenciones por mes')
-        f3.update_xaxes(title=None, nticks=8)
+        f3.update_xaxes(title=None)
+        eje_fechas_es(f3, mes.index, 8, mensual=True, hover='%m/%Y')
         t3 = f"{pico.strftime('%m/%Y')} fue el mes con más intervenciones: {int(mes.max())}"
     else:
         f2, f3 = None, None

@@ -24,11 +24,19 @@ def test_semaforo_reglas():
     m = _mant(); corte = alr.fecha_corte(m); al = alr.calcular(m, corte)
     for f in inicio.semaforo(m, al, corte):
         a = al[al.camion_id == f['camion']]
-        if f['n90'] == 0:
-            assert f['estado'] == 'gris'
-        elif ((a.severidad == 'Alta') & (a.tipo != 'Servicio preventivo')).any():
-            assert f['estado'] == 'rojo'
-        elif a.severidad.isin(['Alta', 'Media']).any():
+        if (a.severidad == 'Alta').any():
+            assert f['estado'] == 'rojo'          # nunca puede ocultarse una alerta alta
+        elif (a.severidad == 'Media').any():
             assert f['estado'] == 'amarillo'
+        elif f['n90'] == 0:
+            assert f['estado'] == 'gris'
         else:
             assert f['estado'] == 'verde'
+
+
+def test_inicio_coincide_con_alertas_altas():
+    m = _mant(); corte = alr.fecha_corte(m); al = alr.calcular(m, corte)
+    est = {f['camion']: f['estado'] for f in inicio.semaforo(m, al, corte)}
+    for cam in al[al.severidad == 'Alta'].camion_id.unique():
+        assert est[cam] == 'rojo'
+    assert est['C1'] == 'rojo' and est['C3'] == 'rojo'

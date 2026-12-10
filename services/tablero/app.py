@@ -124,7 +124,7 @@ SISTEMAS = ['Todos los sistemas'] + sorted(mant.sistema.unique())
 
 def reset_filters():
     """Vuelve cada filtro a su valor inicial, incluidos los de las secciones (Alertas)."""
-    st.session_state.update({'period': (begin, end), 'include_undated': True, 'trucks': [], 'system': 'Todos los sistemas',
+    st.session_state.update({'period_ini': begin, 'period_fin': end, 'include_undated': True, 'trucks': [], 'system': 'Todos los sistemas',
                              'alert_sev': ['Alta', 'Media'], 'alert_trucks': []})
 
 
@@ -147,7 +147,7 @@ def plural(n, uno, varios):
     return f'{n:,} {uno if n == 1 else varios}'
 
 
-for _k, _v in {'period': (begin, end), 'include_undated': True, 'trucks': [], 'system': 'Todos los sistemas',
+for _k, _v in {'period_ini': begin, 'period_fin': end, 'include_undated': True, 'trucks': [], 'system': 'Todos los sistemas',
                'alert_sev': ['Alta', 'Media'], 'alert_trucks': [], 'horizonte': 8, 'suavizado': 4}.items():
     st.session_state.setdefault(_k, _v)
 
@@ -163,7 +163,7 @@ def chart(title, fig, caption, key):
 
 
 with st.sidebar:
-    _p = st.session_state.get('period', (begin, end))
+    _p = (st.session_state.get('period_ini', begin), st.session_state.get('period_fin', end))
     _activos = (1 if (isinstance(_p, (tuple, list)) and len(_p) == 2 and tuple(_p) != (begin, end)) else 0) \
         + (1 if st.session_state.get('trucks') else 0) \
         + (1 if st.session_state.get('system', 'Todos los sistemas') != 'Todos los sistemas' else 0) \
@@ -174,7 +174,8 @@ with st.sidebar:
     st.markdown('<div class="mt-side-nota">Los filtros cambian Gastos, Reparaciones y Más. Inicio siempre muestra toda la flota; el PDF de Alertas usa estos filtros.</div>', unsafe_allow_html=True)
     st.markdown('<div class="mt-side-titulo"><span>◷</span>Periodo</div>', unsafe_allow_html=True)
     with st.container(border=True):
-        period = st.date_input('Periodo de análisis', min_value=begin, max_value=end, key='period', format='DD/MM/YYYY')
+        _d1 = st.date_input('Desde', min_value=begin, max_value=end, key='period_ini', format='DD/MM/YYYY')
+        _d2 = st.date_input('Hasta', min_value=begin, max_value=end, key='period_fin', format='DD/MM/YYYY')
         include_undated = st.checkbox('Incluir intervenciones sin día conocido', key='include_undated', help='Las contamos por camión y sistema. No las colocamos en una fecha ni las usamos para ampliar el periodo.')
     st.markdown('<div class="mt-side-titulo"><span>⛟</span>Flota y sistema</div>', unsafe_allow_html=True)
     with st.container(border=True):
@@ -200,12 +201,13 @@ st.markdown('<div class="mt-hero"><div class="mt-hero-main"><div class="mt-eyebr
             '<div class="mt-hero-chip soft"><b>' + safe(date_label(_corte)) + '</b><span>datos hasta</span></div></div></div>', unsafe_allow_html=True)
 st.markdown('<div class="mt-aviso"><b>Datos reales de Máquinas Centella.</b> Bitácora de reparaciones de los 7 camiones. '
             'Por ahora el alcance son los camiones; el resto de la flota se agrega después. <b>Las horas trabajadas, toneladas, tarifas e ingresos</b> la empresa los lleva a mano y aún no están capturados; no los simulamos ni los estimamos.</div>', unsafe_allow_html=True)
-if len(period) != 2:
+if _d1 is None or _d2 is None:
     st.info('Elige la fecha de inicio y la fecha de fin para consultar el periodo.')
     st.stop()
-if period[0] > period[1]:
-    st.warning('La fecha de inicio es posterior a la fecha final. Corrige el periodo en la barra izquierda.')
-    st.stop()
+period = (_d1, _d2)
+if _d1 > _d2:
+    st.warning('La fecha de inicio es posterior a la fecha final. Intercambiamos las fechas para este análisis; corrígelas en la barra izquierda.')
+    period = (_d2, _d1)
 mm = filtrar_periodo(mant, period[0], period[1], include_undated)
 if trucks:
     mm = mm[mm.camion_id.isin(trucks)]
@@ -367,13 +369,14 @@ if nav == 'Alertas y reportes':
 
 if nav == 'Reparaciones':
     st.subheader('Qué se ha reparado y cuándo')
-    st.caption('Revisamos la bitácora de los 7 camiones. Sumamos los montos anotados y dejamos vacíos los que faltan.')
+    _quien = 'del camión ' + mm.camion_id.iloc[0] if mm.camion_id.nunique() == 1 else ('de los camiones ' + ', '.join(sorted(mm.camion_id.unique())) if mm.camion_id.nunique() < 7 else 'de los 7 camiones')
+    st.caption(f'Revisamos la bitácora {_quien}. Sumamos los montos anotados y dejamos vacíos los que faltan.')
     l, r = st.columns(2, gap='medium')
     with l:
         chart(charts[2][0], charts[2][1], 'Ubicamos solo las intervenciones con día conocido. El tamaño del punto indica su monto cuando está registrado.', 'c2')
     with r:
         chart(charts[3][0], charts[3][1], 'Contamos las intervenciones con día conocido de cada mes.', 'c3')
-    chart(charts[4][0], charts[4][1], 'Días entre trabajos registrados del mismo componente. Solo intervalos mayores de 30 días y componentes con al menos tres intervalos; Nos falta confirmar los reemplazos y medir las horas para hablar de vida útil.', 'c4')
+    chart(charts[4][0], charts[4][1], 'Días entre trabajos registrados del mismo componente. Solo intervalos mayores de 30 días y componentes con al menos tres intervalos; nos falta confirmar los reemplazos y medir las horas para hablar de vida útil.', 'c4')
     st.markdown('<div class="mt-notice"><b>Pendiente de capturar:</b> tipo de pieza (original o genérica), proveedor real y lectura del horómetro al cambio. '
                 'Con esos tres datos el tablero calculará el costo por hora útil de cada opción, como pide el cliente.</div>', unsafe_allow_html=True)
     if len(aux['componentes']):
@@ -546,7 +549,7 @@ if nav2 == _MAS[2]:
     _leg = lambda x: ETIQUETAS.get(x, str(x).replace('_', ' ').capitalize()) if pd.notna(x) else x
     for _c in ('Condición', 'Origen del monto', 'Calidad de fecha', 'Proveedor'):
         dm[_c] = dm[_c].map(_leg)
-    st.dataframe(dm, hide_index=True, width='stretch', column_config={'Monto (MXN)': st.column_config.NumberColumn(format='%.0f')})
+    st.dataframe(dm.style.format({'Monto (MXN)': '{:,.0f}', 'Días desde cambio anterior (>30)': '{:,.0f}'}, na_rep='Sin dato'), hide_index=True, width='stretch')
     _csv = mm.assign(condicion_pieza=mm.condicion_pieza.map(lambda x: ETIQUETAS.get(x, x)))
     st.download_button('Descargar mantenimiento en CSV', _csv.to_csv(index=False).encode('utf-8-sig'), 'minetrac_mantenimiento.csv', 'text/csv', type='primary')
 st.caption('MineTrac · Data Startup · Importes en MXN · Información real de Máquinas Centella (camiones); operación pendiente')

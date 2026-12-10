@@ -37,6 +37,8 @@ def fig_serie(res, suavizado, semanas):
     fig.add_scatter(x=p.semana, y=p.alto, mode='lines', line=dict(width=0), showlegend=False, hoverinfo='skip')
     fig.add_scatter(x=p.semana, y=p.bajo, mode='lines', line=dict(width=0), fill='tonexty', fillcolor='rgba(245,163,0,.25)', name='Banda ±1.96·RMSE', hoverinfo='skip')
     fig.add_scatter(x=p.semana, y=p.prediccion, name='Predicción', line=dict(color=GOLD, width=3), mode='lines+markers')
+    from figures import eje_fechas_es
+    eje_fechas_es(fig, list(f) + list(p.semana), 7)
     return _base(fig, 380), p
 
 
@@ -45,6 +47,8 @@ def fig_descomposicion(res):
     fig = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=.06, subplot_titles=('Tendencia', 'Estacionalidad (52 semanas, indicativa)', 'Residuo'))
     for i, (k, c) in enumerate([('tendencia', GOLD), ('estacional', BLUE), ('residuo', SOFT)], 1):
         fig.add_scatter(x=f, y=d[k], line=dict(color=c, width=2), showlegend=False, row=i, col=1)
+    from figures import eje_fechas_es
+    eje_fechas_es(fig, f, 6)
     return _base(fig, 520)
 
 

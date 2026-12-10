@@ -76,7 +76,8 @@ def test_restablecer_filtros_y_alertas():
     a.multiselect(key='trucks').set_value(['C5']).run()
     assert a.session_state['alert_trucks'] == ['C5']                   # el filtro lateral alimenta Alertas
     a.selectbox(key='system').set_value('Llantas').run()
-    a.date_input[0].set_value((date(2025, 1, 1), date(2025, 6, 30))).run()
+    a.date_input(key='period_ini').set_value(date(2025, 1, 1)).run()
+    a.date_input(key='period_fin').set_value(date(2025, 6, 30)).run()
     a.checkbox(key='include_undated').set_value(False).run()
     ir(a, 'Alertas y reportes')
     a.multiselect(key='alert_sev').set_value(['Info']).run()
@@ -84,7 +85,7 @@ def test_restablecer_filtros_y_alertas():
     next(b for b in a.button if b.label == 'Restablecer filtros').click().run()
     assert a.multiselect(key='trucks').value == [] and a.selectbox(key='system').value == 'Todos los sistemas'
     assert a.checkbox(key='include_undated').value is True
-    assert tuple(a.date_input[0].value) == (date(2023, 8, 4), date(2026, 10, 14))
+    assert (a.date_input(key='period_ini').value, a.date_input(key='period_fin').value) == (date(2023, 8, 4), date(2026, 10, 14))
     assert a.multiselect(key='alert_sev').value == ['Alta', 'Media'] and a.multiselect(key='alert_trucks').value == []
     assert any('Flota completa' in m.value for m in a.markdown)
     assert a.session_state['nav'] == 'Alertas y reportes'              # no salta a otra sección
@@ -120,9 +121,10 @@ def test_un_camion_textos_en_singular_y_contadores():
 
 def test_periodo_invertido():
     a = AppTest.from_file(APP, default_timeout=60).run()
-    a.session_state['period'] = (date(2026, 1, 1), date(2025, 1, 1))
-    a.run()
+    a.date_input(key='period_ini').set_value(date(2026, 1, 1)).run()
+    a.date_input(key='period_fin').set_value(date(2025, 1, 1)).run()
     assert any('posterior a la fecha final' in w.value for w in a.warning)
+    assert a.metric[0].value not in ('0', '')      # se aplican las fechas intercambiadas
 
 
 def test_prediccion_total_y_promedio_coherentes():
@@ -147,3 +149,17 @@ def test_recarga_avisa(monkeypatch):
     a = AppTest.from_file(APP, default_timeout=60).run()
     next(b for b in a.button if b.label == 'Recargar datos').click().run()
     assert any('Datos actualizados:' in t.value for t in a.toast)
+
+
+def test_tabla_monto_sin_none_y_texto_reparaciones():
+    a = AppTest.from_file(APP, default_timeout=60).run()
+    a.multiselect(key='trucks').set_value(['C5']).run()
+    ir(a, 'Reparaciones')
+    assert any('del camión C5' in c.value for c in a.caption)
+    assert not any('; Nos falta' in c.value for c in a.caption)
+
+
+def test_ejes_de_fecha_en_espanol():
+    fig = figures.views(M)[0][3][1]
+    textos = list(fig.layout.xaxis.ticktext)
+    assert textos and all(t.split()[0] in figures.MESES_ES for t in textos)

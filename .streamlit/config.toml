@@ -8,5 +8,7 @@ font="sans serif"
 [server]
 headless=true
 maxUploadSize=5
+runOnSave=false
+fileWatcherType="none"
 [browser]
 gatherUsageStats=false

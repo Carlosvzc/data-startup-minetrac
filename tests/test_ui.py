@@ -13,11 +13,11 @@ def test_ui_real_filters_and_limits(monkeypatch):
  a=AppTest.from_file(APP,default_timeout=45).run()
  assert not a.exception
  assert [m.value for m in a.metric][:4]==['257','$928,832','$12,384','26.8']
- assert a.date_input[0].value[0]==date(2023,8,4)
+ assert a.date_input(key='period_ini').value==date(2023,8,4)
  assert a.checkbox(key='include_undated').value is True
  a.multiselect(key='trucks').set_value(['C5']).run()
  assert not a.exception and a.metric[0].value=='57'
- a.date_input[0].set_value((date(2026,10,1),date(2026,10,14))).run()
+ a.date_input(key='period_ini').set_value(date(2026,10,1)).run()
  assert not a.exception
  a.multiselect(key='trucks').set_value(['C2']).run()
  assert not a.exception

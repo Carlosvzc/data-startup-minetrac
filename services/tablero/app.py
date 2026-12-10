@@ -272,7 +272,7 @@ with alerts_tab:
     if not listo:
         st.markdown('<div class="mt-notice"><b>El correo todavía no está configurado en este servidor.</b> ' + safe(info) +
                     ' Se configura con variables de entorno (ver README). Mientras tanto puedes descargar el PDF y adjuntarlo tú.</div>', unsafe_allow_html=True)
-    destino = st.text_input('Correos de destino', key='mail_to', placeholder='nombre@empresa.com, otro@empresa.com', help='Separa varios con coma.')
+    destino = st.text_input('Correos de destino', key='mail_to', value=os.environ.get('MINETRAC_CORREO_PARA', ''), placeholder='nombre@empresa.com, otro@empresa.com', help='Separa varios con coma.')
     confirmo = st.checkbox('Confirmo que quiero enviar este resumen a esas personas.', key='mail_ok')
     if st.button('Enviar resumen', disabled=not listo, key='mail_btn'):
         dest = mail.separar_destinatarios(destino)

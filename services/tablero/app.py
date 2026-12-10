@@ -24,7 +24,17 @@ if acceso.requerido(mode):
         st.markdown('<div class="mt-login"><div class="mt-eyebrow">MINETRAC</div><h2>Acceso no configurado</h2><p>Este servidor exige usuario y contraseña, pero todavía no hay cuentas. '
                     'Pide al responsable que configure MINETRAC_USUARIOS.</p></div>', unsafe_allow_html=True)
         st.stop()
+    if not st.session_state.get('autenticado') and not st.session_state.get('_salio'):
+        try:   # sesión de hasta 8 h: el navegador guarda un token firmado, nunca la contraseña
+            _u = acceso.validar(st.context.cookies.get(acceso.COOKIE), _tabla)
+        except Exception:
+            _u = None
+        if _u:
+            st.session_state['autenticado'] = True; st.session_state['usuario'] = _u
     if not st.session_state.get('autenticado'):
+        if st.session_state.get('_salio'):   # al cerrar sesión borramos también la cookie
+            import streamlit.components.v1 as _cmp
+            _cmp.html(f"<script>try{{window.parent.document.cookie='{acceso.COOKIE}=; Max-Age=0; Path=/; SameSite=Strict'}}catch(e){{}}</script>", height=0)
         _, centro, _ = st.columns([1, 1.1, 1])
         with centro:
             st.markdown('<div class="mt-login"><div class="mt-eyebrow">MINETRAC · MÁQUINAS CENTELLA</div><h2>Acceso privado</h2><p>Ingresa con tu usuario para ver el tablero.</p></div>', unsafe_allow_html=True)
@@ -33,14 +43,20 @@ if acceso.requerido(mode):
                 c = st.text_input('Contraseña', type='password', key='login_c')
                 enviado = st.form_submit_button('Entrar', type='primary', width='stretch')
             if enviado:
-                if st.session_state.get('intentos', 0) >= 5:
+                if not (u or '').strip() or not c:
+                    st.error('Escribe tu usuario y contraseña.')
+                elif st.session_state.get('intentos', 0) >= 5:
                     st.error('Demasiados intentos. Cierra y vuelve a abrir la página.')
                 elif acceso.verificar(u, c, _tabla):
-                    st.session_state['autenticado'] = True; st.session_state['usuario'] = u.strip().lower(); st.rerun()
+                    st.session_state['autenticado'] = True; st.session_state['usuario'] = u.strip().lower()
+                    st.session_state['_cookie_nueva'] = acceso.emitir(u, _tabla); st.session_state.pop('_salio', None); st.rerun()
                 else:
                     st.session_state['intentos'] = st.session_state.get('intentos', 0) + 1
                     st.error('Usuario o contraseña incorrectos.')
         st.stop()
+if st.session_state.get('_cookie_nueva'):   # se escribe una sola vez, justo después de entrar
+    import streamlit.components.v1 as _cmp
+    _cmp.html(f"<script>try{{var s=window.parent.location.protocol==='https:'?'; Secure':'';window.parent.document.cookie='{acceso.COOKIE}={st.session_state.pop('_cookie_nueva')}; Max-Age={acceso.HORAS_SESION * 3600}; Path=/; SameSite=Strict'+s}}catch(e){{}}</script>", height=0)
 # Alcance actual: solo camiones. Con MINETRAC_ALCANCE=flota se muestra también la libreta de los demás equipos.
 SHOW_LIB = os.environ.get('MINETRAC_ALCANCE', 'camiones') == 'flota'
 
@@ -70,11 +86,22 @@ def load(mode, bucket, region):
 try:
     mant, inv, result, source, libreta = load(mode, os.environ.get('MINETRAC_BUCKET', ''), os.environ.get('AWS_DEFAULT_REGION', 'us-east-1'))
 except Exception:
-    st.error('No pudimos cargar los datos. Revisa la conexión o solicita al responsable que verifique el acceso a la fuente.')
+    st.error('No pudimos cargar los datos desde la fuente (AWS). Los datos no se actualizaron. Revisa la conexión o pide al responsable que verifique el acceso.')
     if st.button('Volver a intentar'):
         st.cache_data.clear()
         st.rerun()
     st.stop()
+
+
+if st.session_state.pop('_aviso_recarga', False):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    st.toast(f"Datos actualizados: {datetime.now(ZoneInfo('America/Mexico_City')):%H:%M}", icon='✅')
+
+# Los widgets de una sección que no se está viendo se olvidan; los guardamos para que no se pierdan al cambiar de sección.
+for _k in ('alert_sev', 'alert_trucks', 'horizonte', 'suavizado', 'lib_equipos', 'inicio_camion', 'nav2'):
+    if _k in st.session_state:
+        st.session_state[_k] = st.session_state[_k]
 
 
 def safe(v):
@@ -91,9 +118,38 @@ def date_label(v):
     return f'{x.day:02d} {months[x.month - 1]} {x.year}'
 
 
+begin, end = rango_periodo(mant)
+SISTEMAS = ['Todos los sistemas'] + sorted(mant.sistema.unique())
+
+
 def reset_filters():
-    for key in ['period', 'trucks', 'system', 'include_undated']:
-        st.session_state.pop(key, None)
+    """Vuelve cada filtro a su valor inicial, incluidos los de las secciones (Alertas)."""
+    st.session_state.update({'period': (begin, end), 'include_undated': True, 'trucks': [], 'system': 'Todos los sistemas',
+                             'alert_sev': ['Alta', 'Media'], 'alert_trucks': []})
+
+
+def sync_alert_trucks():
+    """El filtro de camiones de la barra lateral es también el punto de partida del de Alertas."""
+    st.session_state['alert_trucks'] = list(st.session_state.get('trucks', []))
+
+
+def recargar():
+    st.cache_data.clear()
+    st.session_state['_aviso_recarga'] = True
+
+
+ETIQUETAS = {'no_especificada': 'No especificada', 'reparada': 'Reparada', 'nueva': 'Nueva', 'sin_dato': 'Sin dato', 'registrado': 'Registrado',
+             'extraido_de_texto': 'Tomado del texto', 'ok': 'Correcta', 'imputada_fila_anterior': 'Heredada de la fila anterior',
+             'texto_interpretado': 'Texto interpretado', 'anio_corregido': 'Año corregido', 'solo_anio': 'Solo año'}
+
+
+def plural(n, uno, varios):
+    return f'{n:,} {uno if n == 1 else varios}'
+
+
+for _k, _v in {'period': (begin, end), 'include_undated': True, 'trucks': [], 'system': 'Todos los sistemas',
+               'alert_sev': ['Alta', 'Media'], 'alert_trucks': [], 'horizonte': 8, 'suavizado': 4}.items():
+    st.session_state.setdefault(_k, _v)
 
 
 def chart(title, fig, caption, key):
@@ -107,7 +163,6 @@ def chart(title, fig, caption, key):
 
 
 with st.sidebar:
-    begin, end = rango_periodo(mant)
     _p = st.session_state.get('period', (begin, end))
     _activos = (1 if (isinstance(_p, (tuple, list)) and len(_p) == 2 and tuple(_p) != (begin, end)) else 0) \
         + (1 if st.session_state.get('trucks') else 0) \
@@ -119,22 +174,20 @@ with st.sidebar:
     st.markdown('<div class="mt-side-nota">Los filtros cambian Gastos, Reparaciones y Más. Inicio siempre muestra toda la flota; el PDF de Alertas usa estos filtros.</div>', unsafe_allow_html=True)
     st.markdown('<div class="mt-side-titulo"><span>◷</span>Periodo</div>', unsafe_allow_html=True)
     with st.container(border=True):
-        period = st.date_input('Periodo de análisis', value=(begin, end), min_value=begin, max_value=end, key='period', format='DD/MM/YYYY')
-        include_undated = st.checkbox('Incluir intervenciones sin día conocido', value=True, key='include_undated', help='Las contamos por camión y sistema. No las colocamos en una fecha ni las usamos para ampliar el periodo.')
+        period = st.date_input('Periodo de análisis', min_value=begin, max_value=end, key='period', format='DD/MM/YYYY')
+        include_undated = st.checkbox('Incluir intervenciones sin día conocido', key='include_undated', help='Las contamos por camión y sistema. No las colocamos en una fecha ni las usamos para ampliar el periodo.')
     st.markdown('<div class="mt-side-titulo"><span>⛟</span>Flota y sistema</div>', unsafe_allow_html=True)
     with st.container(border=True):
-        trucks = st.multiselect('Camiones', sorted(mant.camion_id.unique()), default=[], key='trucks', placeholder='Los 7 camiones',
-                                help='Déjalo vacío para incluir todos los camiones.')
-        system = st.selectbox('Sistema', ['Todos los sistemas'] + sorted(mant.sistema.unique()), key='system')
+        trucks = st.multiselect('Camiones', sorted(mant.camion_id.unique()), key='trucks', placeholder='Los 7 camiones', on_change=sync_alert_trucks,
+                                help='Déjalo vacío para incluir todos los camiones. También es el punto de partida del filtro de Alertas.')
+        system = st.selectbox('Sistema', SISTEMAS, key='system')
     st.button('Restablecer filtros', on_click=reset_filters, width='stretch')
     st.markdown('<div class="mt-side-titulo"><span>☁</span>Datos</div>', unsafe_allow_html=True)
-    if st.button('Recargar datos', width='stretch'):
-        st.cache_data.clear()
-        st.rerun()
+    st.button('Recargar datos', width='stretch', on_click=recargar)
     if st.session_state.get('autenticado'):
         st.markdown('<div class="mt-side-user"><i>' + safe(str(st.session_state.get('usuario', '?'))[:1].upper()) + '</i><span>' + safe(st.session_state.get('usuario', '')) + '</span></div>', unsafe_allow_html=True)
         if st.button('Cerrar sesión', width='stretch'):
-            st.session_state.clear(); st.rerun()
+            st.session_state.clear(); st.session_state['_salio'] = True; st.rerun()
     st.markdown('<div class="mt-side-pie">MineTrac · Máquinas Centella<br>Importes en MXN</div>', unsafe_allow_html=True)
 
 _corte = alr.fecha_corte(mant)
@@ -142,13 +195,16 @@ _alertas = alr.calcular(mant, _corte)
 _ra = alr.resumen_alertas(_alertas)
 st.markdown('<div class="mt-hero"><div class="mt-hero-main"><div class="mt-eyebrow">MINETRAC · MÁQUINAS CENTELLA</div><h1>Mantenimiento de la flota</h1>'
             '<p>Qué se repara, cuánto cuesta y qué conviene atender primero.</p></div>'
-            '<div class="mt-hero-side"><div class="mt-hero-chip"><b>' + str(_ra['Alta']) + '</b><span>alertas altas</span></div>'
-            '<div class="mt-hero-chip"><b>' + str(_ra['Media']) + '</b><span>alertas medias</span></div>'
+            '<div class="mt-hero-side"><div class="mt-hero-chip"><b>' + str(_ra['Alta']) + '</b><span>alertas altas · toda la flota</span></div>'
+            '<div class="mt-hero-chip"><b>' + str(_ra['Media']) + '</b><span>alertas medias · toda la flota</span></div>'
             '<div class="mt-hero-chip soft"><b>' + safe(date_label(_corte)) + '</b><span>datos hasta</span></div></div></div>', unsafe_allow_html=True)
 st.markdown('<div class="mt-aviso"><b>Datos reales de Máquinas Centella.</b> Bitácora de reparaciones de los 7 camiones. '
             'Por ahora el alcance son los camiones; el resto de la flota se agrega después. <b>Las horas trabajadas, toneladas, tarifas e ingresos</b> la empresa los lleva a mano y aún no están capturados; no los simulamos ni los estimamos.</div>', unsafe_allow_html=True)
 if len(period) != 2:
     st.info('Elige la fecha de inicio y la fecha de fin para consultar el periodo.')
+    st.stop()
+if period[0] > period[1]:
+    st.warning('La fecha de inicio es posterior a la fecha final. Corrige el periodo en la barra izquierda.')
     st.stop()
 mm = filtrar_periodo(mant, period[0], period[1], include_undated)
 if trucks:
@@ -163,18 +219,20 @@ k = resumen(mm)
 charts, aux = views(mm)
 
 
-def lectura(k, aux):
-    partes = [f"En este periodo hay <b>{k['intervenciones']:,} intervenciones</b> en {mm.camion_id.nunique()} camiones y <b>{money(k['gasto_mxn'])}</b> con monto anotado."]
+def lectura(k, aux, mm_):
+    partes = [f"En este periodo hay <b>{plural(k['intervenciones'], 'intervención', 'intervenciones')}</b> en {plural(mm_.camion_id.nunique(), 'camión', 'camiones')} y <b>{money(k['gasto_mxn'])}</b> con monto anotado."]
     comp = aux['componentes']
     if len(comp):
         partes.append(f"El gasto se concentra en <b>{safe(comp.iloc[0].componente)}</b> ({100 * comp.iloc[0].costo_mxn / comp.costo_mxn.sum():.0f}% del total registrado).")
     por = aux['por_camion']
-    if len(por):
+    if len(por) == 1:
+        partes.append(f"<b>{safe(por.index[-1])}</b> tiene {plural(int(por.iloc[-1].total), 'intervención', 'intervenciones')}.")
+    elif len(por):
         partes.append(f"El camión con más intervenciones es <b>{safe(por.index[-1])}</b> ({int(por.iloc[-1].total)}).")
     return ' '.join(partes)
 
 
-st.markdown('<div class="mt-lectura">' + lectura(k, aux) + '</div>', unsafe_allow_html=True)
+st.markdown('<div class="mt-lectura">' + lectura(k, aux, mm) + '</div>', unsafe_allow_html=True)
 cards = st.columns(4)
 specs = [
     ('Intervenciones', f"{k['intervenciones']:,}", 'Reparaciones y servicios registrados', 'Cada intervención cuenta una vez, aunque toque varios sistemas.'),
@@ -187,7 +245,7 @@ for col, (label, value, note, help_text) in zip(cards, specs):
         st.metric(label, value, help=help_text)
         st.markdown('<div class="mt-kpi-note">' + note + '</div>', unsafe_allow_html=True)
 st.markdown('<div class="mt-context"><span>' + safe(date_label(period[0])) + ' a ' + safe(date_label(period[1])) + '</span><span>'
-            + str(mm.camion_id.nunique()) + ' camiones</span><span>' + safe(system) + '</span><span>'
+            + plural(mm.camion_id.nunique(), 'camión', 'camiones') + '</span><span>' + safe(system) + '</span><span>'
             + f"{k['con_monto']:,}" + ' de ' + f"{k['intervenciones']:,}" + ' con monto anotado</span></div>', unsafe_allow_html=True)
 
 with st.expander('¿Cómo uso este tablero?'):
@@ -197,21 +255,25 @@ with st.expander('¿Cómo uso este tablero?'):
                 '<b>4.</b> Para agregar trabajos nuevos, entra a <b>Datos nuevos</b> y sube el archivo: el sistema lo revisa y te dice qué filas no pudo usar.<br>'
                 '<b>5.</b> Si algo no se entiende, pasa el cursor sobre el símbolo <b>?</b> de cada indicador. Las cifras en blanco son datos que la empresa aún no ha capturado.</div>', unsafe_allow_html=True)
 _nombres = ['Inicio', 'Alertas y reportes', 'Gastos', 'Reparaciones', 'Mis camiones'] + (['Libreta de taller'] if SHOW_LIB else []) + ['Qué esperar', 'Datos nuevos', 'Más']
-_tabs = st.tabs(_nombres)
-inicio_tab, alerts_tab, overview, maintenance, fleet = _tabs[:5]
-taller = _tabs[5] if SHOW_LIB else None
-pred, live, mas = _tabs[-3:]
-with mas:
+# Navegación con estado propio (no st.tabs): al cambiar un filtro o un control, la página se queda en la misma sección.
+if st.session_state.get('nav') not in _nombres:
+    st.session_state['nav'] = 'Inicio'
+nav = st.radio('Sección', _nombres, key='nav', horizontal=True, label_visibility='collapsed')
+_MAS = ['Ritmo del taller (FFT)', 'Calidad de los datos', 'Tabla de datos']
+nav2 = None
+if nav == 'Más':
     st.caption('Análisis técnicos y revisión de datos.')
-    cycles, quality, detail = st.tabs(['Ritmo del taller (FFT)', 'Calidad de los datos', 'Tabla de datos'])
-with inicio_tab:
+    if st.session_state.get('nav2') not in _MAS:
+        st.session_state['nav2'] = _MAS[0]
+    nav2 = st.radio('Más', _MAS, key='nav2', horizontal=True, label_visibility='collapsed')
+if nav == 'Inicio':
     import inicio
     inicio.mostrar(mant, _alertas, _corte, date_label)
-with live:
+if nav == 'Datos nuevos':
     import ingesta_vivo
     ingesta_vivo.mostrar()
 
-with overview:
+if nav == 'Gastos':
     st.subheader('Qué cuesta y dónde se concentra')
     l, r = st.columns([1.2, 1], gap='medium')
     with l:
@@ -226,30 +288,32 @@ with overview:
             st.markdown(f'<div class="mt-action"><div class="mt-num">{n}</div><div><div class="mt-action-tag">{etiqueta}</div><h4>{safe(title)}</h4><p>{safe(text)}</p></div></div>', unsafe_allow_html=True)
 
 @st.cache_data(show_spinner=False)
-def pdf_seleccion(mm_, periodo, filtros):
+def pdf_seleccion(mm_, alertas_, periodo, filtros):
     """Reporte de la selección actual; se guarda en caché para que descargar no regenere el PDF en cada clic."""
     import e2 as _e2
     r2_ = _e2.cargar(mode, os.environ.get('MINETRAC_BUCKET', ''), os.environ.get('AWS_DEFAULT_REGION', 'us-east-1'), ROOT)
     hist = pred_ = None
     if r2_ is not None:
         hist = pd.Series(r2_['serie']['valores'], index=pd.to_datetime(r2_['serie']['fechas'])); pred_ = _e2.pronostico(r2_, 4)
-    return rpt.generar_pdf(mm_, _alertas, periodo, filtros, _corte, hist, pred_, lectura(resumen(mm_), views(mm_)[1]))
+    return rpt.generar_pdf(mm_, alertas_, periodo, filtros, _corte, hist, pred_, lectura(resumen(mm_), views(mm_)[1], mm_))
 
 
-with alerts_tab:
+if nav == 'Alertas y reportes':
     st.subheader('Qué atender primero')
     st.caption(f'Alertas calculadas con la bitácora de los camiones, a la fecha de corte {date_label(_corte)} (último dato registrado). '
                'Usan días y repeticiones; todavía no hay horas trabajadas para alertar por horómetro.')
+    fa, fb = st.columns([1, 2])
+    sev_sel = fa.multiselect('Nivel', ['Alta', 'Media', 'Info'], key='alert_sev', placeholder='Elige uno o más niveles')
+    cam_sel = fb.multiselect('Camiones', sorted(mant.camion_id.unique()), key='alert_trucks', placeholder='Los 7 camiones',
+                             help='Parte de la selección de Camiones de la barra izquierda; aquí puedes cambiarla solo para las alertas.')
+    _alc = _alertas[_alertas.camion_id.isin(cam_sel)] if cam_sel else _alertas
+    _rac = alr.resumen_alertas(_alc)
+    st.caption('Los contadores corresponden a ' + (('estos camiones: ' + ', '.join(cam_sel)) if cam_sel else 'toda la flota (los 7 camiones)') + '.')
     ca = st.columns(3)
     for col, (sev, nota) in zip(ca, [('Alta', 'Atender pronto'), ('Media', 'Revisar esta semana'), ('Info', 'Confirmar datos')]):
         with col:
-            st.markdown(f'<div class="mt-sev mt-sev-{sev.lower()}"><b>{_ra[sev]}</b><span>{sev}</span><i>{nota}</i></div>', unsafe_allow_html=True)
-    fa, fb = st.columns([1, 2])
-    sev_sel = fa.multiselect('Nivel', ['Alta', 'Media', 'Info'], default=['Alta', 'Media'], key='alert_sev')
-    cam_sel = fb.multiselect('Camiones', sorted(mant.camion_id.unique()), default=[], key='alert_trucks', placeholder='Los 7 camiones')
-    vista = _alertas[_alertas.severidad.isin(sev_sel)]
-    if cam_sel:
-        vista = vista[vista.camion_id.isin(cam_sel)]
+            st.markdown(f'<div class="mt-sev mt-sev-{sev.lower()}"><b>{_rac[sev]}</b><span>{sev}</span><i>{nota}</i></div>', unsafe_allow_html=True)
+    vista = _alc[_alc.severidad.isin(sev_sel)]
     if vista.empty:
         st.info('No hay alertas con esta selección.')
     cols_a = st.columns(2, gap='medium')
@@ -262,44 +326,46 @@ with alerts_tab:
 
     st.subheader('Reporte en PDF')
     st.caption('Incluye los indicadores, las gráficas y las alertas de la selección que tienes en los filtros, más la predicción de las próximas semanas.')
-    filtros_txt = f"{mm.camion_id.nunique()} camiones · {system}"
+    filtros_txt = f"{plural(mm.camion_id.nunique(), 'camión', 'camiones')} · {system}"
     periodo_txt = f'{period[0]:%d/%m/%Y} a {period[1]:%d/%m/%Y}'
-    st.download_button('Descargar reporte PDF', pdf_seleccion(mm, periodo_txt, filtros_txt), f'reporte_minetrac_{_corte:%Y%m%d}.pdf', 'application/pdf', type='primary', key='dl_pdf')
+    _al_pdf = _alertas[_alertas.camion_id.isin(mm.camion_id.unique())]
+    st.download_button('Descargar reporte PDF', pdf_seleccion(mm, _al_pdf, periodo_txt, filtros_txt), f'reporte_minetrac_{_corte:%Y%m%d}.pdf', 'application/pdf', type='primary', key='dl_pdf')
 
     st.subheader('Enviar por correo')
     st.caption('Manda el resumen de toda la flota (alertas y PDF adjunto) a quien lo necesite. El envío es siempre manual: solo se manda cuando confirmas.')
     listo, info = mail.configurado()
     if not listo:
-        st.markdown('<div class="mt-notice"><b>El correo todavía no está configurado en este servidor.</b> ' + safe(info) +
-                    ' Se configura con variables de entorno (ver README). Mientras tanto puedes descargar el PDF y adjuntarlo tú.</div>', unsafe_allow_html=True)
-    destino = st.text_input('Correos de destino', key='mail_to', value=os.environ.get('MINETRAC_CORREO_PARA', ''), placeholder='nombre@empresa.com, otro@empresa.com', help='Separa varios con coma.')
-    confirmo = st.checkbox('Confirmo que quiero enviar este resumen a esas personas.', key='mail_ok')
-    if st.button('Enviar resumen', disabled=not listo, key='mail_btn'):
-        dest = mail.separar_destinatarios(destino)
-        ok_, malos = mail.validos(dest)
-        permitidos = [d.strip().lower() for d in os.environ.get('MINETRAC_DOMINIOS_PERMITIDOS', '').split(',') if d.strip()]
-        if not ok_ or malos:
-            st.error('Revisa los correos: ' + (', '.join(malos) if malos else 'escribe al menos uno.'))
-        elif len(ok_) > 5:
-            st.error('Máximo 5 destinatarios por envío.')
-        elif permitidos and any(c.split('@')[1] not in permitidos for c in ok_):
-            st.error('Solo se puede enviar a los dominios autorizados: ' + ', '.join(permitidos) + '.')
-        elif not confirmo:
-            st.warning('Marca la casilla de confirmación para enviar.')
-        elif st.session_state.get('mail_n', 0) >= 5:
-            st.error('Alcanzaste el límite de 5 envíos en esta sesión.')
-        else:
-            try:
-                with st.spinner('Preparando y enviando…'):
-                    asunto, html_c, texto, pdf_b, _ = envio.paquete(mant, ROOT)
-                    mail.enviar(mail.construir_mensaje(ok_, asunto, html_c, texto, pdf_b, f'reporte_minetrac_{_corte:%Y%m%d}.pdf'))
-                st.session_state['mail_n'] = st.session_state.get('mail_n', 0) + 1
-                st.success(f'Enviado a {len(ok_)} destinatario(s).')
-            except Exception:
-                st.error('No pudimos enviar el correo. Revisa la configuración del servidor de correo e inténtalo de nuevo.')
+        st.markdown('<div class="mt-notice"><b>El envío por correo no está activo en este servidor.</b> Descarga el PDF de arriba y adjúntalo tú; '
+                    'al responsable le toca activarlo.</div>', unsafe_allow_html=True)
+    if listo:
+        destino = st.text_input('Correos de destino', key='mail_to', value=os.environ.get('MINETRAC_CORREO_PARA', ''), placeholder='nombre@empresa.com, otro@empresa.com', help='Separa varios con coma.')
+        confirmo = st.checkbox('Confirmo que quiero enviar este resumen a esas personas.', key='mail_ok')
+        if st.button('Enviar resumen', disabled=not listo, key='mail_btn'):
+            dest = mail.separar_destinatarios(destino)
+            ok_, malos = mail.validos(dest)
+            permitidos = [d.strip().lower() for d in os.environ.get('MINETRAC_DOMINIOS_PERMITIDOS', '').split(',') if d.strip()]
+            if not ok_ or malos:
+                st.error('Revisa los correos: ' + (', '.join(malos) if malos else 'escribe al menos uno.'))
+            elif len(ok_) > 5:
+                st.error('Máximo 5 destinatarios por envío.')
+            elif permitidos and any(c.split('@')[1] not in permitidos for c in ok_):
+                st.error('Solo se puede enviar a los dominios autorizados: ' + ', '.join(permitidos) + '.')
+            elif not confirmo:
+                st.warning('Marca la casilla de confirmación para enviar.')
+            elif st.session_state.get('mail_n', 0) >= 5:
+                st.error('Alcanzaste el límite de 5 envíos en esta sesión.')
+            else:
+                try:
+                    with st.spinner('Preparando y enviando…'):
+                        asunto, html_c, texto, pdf_b, _ = envio.paquete(mant, ROOT)
+                        mail.enviar(mail.construir_mensaje(ok_, asunto, html_c, texto, pdf_b, f'reporte_minetrac_{_corte:%Y%m%d}.pdf'))
+                    st.session_state['mail_n'] = st.session_state.get('mail_n', 0) + 1
+                    st.success(f'Enviado a {len(ok_)} destinatario(s).')
+                except Exception:
+                    st.error('No pudimos enviar el correo. Revisa la configuración del servidor de correo e inténtalo de nuevo.')
 
 
-with maintenance:
+if nav == 'Reparaciones':
     st.subheader('Qué se ha reparado y cuándo')
     st.caption('Revisamos la bitácora de los 7 camiones. Sumamos los montos anotados y dejamos vacíos los que faltan.')
     l, r = st.columns(2, gap='medium')
@@ -315,7 +381,7 @@ with maintenance:
             comp = aux['componentes'].rename(columns={'componente': 'Componente', 'costo_mxn': 'Gasto registrado (MXN)'})
             st.dataframe(comp, hide_index=True, width='stretch', column_config={'Gasto registrado (MXN)': st.column_config.NumberColumn(format='%.0f')})
 
-with cycles:
+if nav2 == _MAS[0]:
     st.subheader('Cuándo se repite la actividad')
     st.caption('Análisis de Fourier (FFT) sobre las intervenciones registradas por día, desde el 1 de abril de 2024.')
     if charts[5][1] is None:
@@ -335,19 +401,26 @@ with cycles:
         if aux['peaks']:
             st.dataframe(pd.DataFrame(aux['peaks'][:3]).rename(columns={'periodo_dias': 'Periodo (días)', 'amplitud': 'Amplitud', 'frecuencia_ciclos_dia': 'Frecuencia (ciclos/día)'}), hide_index=True)
 
-with fleet:
+if nav == 'Mis camiones':
     st.subheader('Camiones del catálogo')
     st.caption('Los 7 camiones de Máquinas Centella según el catálogo entregado (pendiente de validación por la empresa). El catálogo completo trae 21 equipos; el resto de la flota se agrega después.')
     inv_v = inv if SHOW_LIB else inv[inv.categoria.str.lower().str.contains('cami')]
-    c = inv_v.groupby('categoria').size().reset_index(name='Equipos').rename(columns={'categoria': 'Tipo'})
-    st.dataframe(c, hide_index=True, width='stretch')
-    cols = ['equipo_id', 'categoria', 'modelo'] + (['estado'] if 'estado' in inv_v.columns else [])
-    st.dataframe(inv_v[cols].rename(columns={'equipo_id': 'Equipo', 'categoria': 'Tipo', 'modelo': 'Modelo', 'estado': 'Estado'}), hide_index=True, width='stretch')
+    _ev = mant.drop_duplicates(['camion_id', 'evento_id'])
+    _por = _ev.groupby('camion_id').agg(n=('evento_id', 'size'), ultima=('fecha', lambda x: pd.to_datetime(x[mant.loc[x.index, 'fecha_calidad'].ne('solo_anio')]).max()))
+    _estados = {'sin_indicacion': 'Sin indicación', 'descontinuado': 'Descontinuado'}
+    lista = inv_v.copy()
+    lista['Intervenciones'] = lista.equipo_id.map(_por.n).fillna(0).astype(int)
+    lista['Última intervención'] = lista.equipo_id.map(_por.ultima).map(lambda x: '—' if pd.isna(x) else date_label(x))
+    if 'estado' in lista.columns:
+        lista['estado'] = lista.estado.map(lambda x: _estados.get(x, str(x).replace('_', ' ').capitalize()))
+    cols = ['equipo_id', 'categoria', 'modelo'] + (['estado'] if 'estado' in lista.columns else []) + ['Intervenciones', 'Última intervención']
+    st.markdown(f"**{plural(len(lista), 'camión', 'camiones')}** en el catálogo. Intervenciones y fecha de la bitácora completa; no cambian con los filtros.")
+    st.dataframe(lista[cols].rename(columns={'equipo_id': 'Camión', 'categoria': 'Tipo', 'modelo': 'Modelo', 'estado': 'Estado'}), hide_index=True, width='stretch')
     st.markdown('<div class="mt-notice"><b>Operación y balance financiero: queda para una etapa posterior.</b> La empresa lleva a mano las horas trabajadas, las toneladas y las tarifas, '
                 'y todavía no las tiene capturadas. Cuando existan (horas trabajadas por turno, toneladas, tarifas, horómetro), podremos agregar los ingresos, el margen operativo neto por equipo y el indicador de tarifas para contratos.</div>', unsafe_allow_html=True)
 
 if SHOW_LIB:
-    with taller:
+    if nav == 'Libreta de taller':
         st.subheader('Libreta de taller: equipos que no son camiones')
         st.caption('Transcribimos 35 fotos de la libreta manuscrita de la empresa (abril de 2024 a octubre de 2026). Es información real, sin validar todavía: '
                    'las fechas y los montos salen de letra a mano y los marcamos cuando son dudosos. Esta pestaña no usa el filtro de camiones.')
@@ -388,7 +461,7 @@ if SHOW_LIB:
                         '(cotizaciones o desgloses) no entran al gasto para no sumar alternativas. T1 y T2 aparecen en la libreta pero no en el catálogo de 21 equipos.</div>', unsafe_allow_html=True)
             st.download_button('Descargar libreta estructurada (CSV)', lib.to_csv(index=False).encode('utf-8-sig'), 'minetrac_libreta.csv', 'text/csv')
 
-with quality:
+if nav2 == _MAS[1]:
     b = result['auditoria_bitacora']
     f = b['formato']
     st.subheader('Datos revisados antes del análisis')
@@ -416,7 +489,7 @@ with quality:
         st.write('En modo AWS, el tablero lee la fuente privada con credenciales temporales del rol de instancia. Si la fuente falla, informa el error y no la reemplaza por una copia local.')
     st.download_button('Descargar auditoría', json.dumps(b, ensure_ascii=False, indent=2), 'auditoria_minetrac.json', 'application/json')
 
-with pred:
+if nav == 'Qué esperar':
     import e2
     st.subheader('Cuántas fallas esperar en las próximas semanas')
     st.caption('Serie semanal de intervenciones de los 7 camiones (abril de 2024 a octubre de 2026). Modelo: regresión lineal calculada a mano con NumPy '
@@ -426,13 +499,14 @@ with pred:
         st.info('Todavía no hay resultados del análisis en esta fuente. Ejecuta scripts/pipeline_e2.py para generarlos.')
     else:
         c1, c2 = st.columns(2)
-        horizonte = c1.slider('Semanas a predecir', 1, 12, 8, key='horizonte')
-        suav = c2.select_slider('Suavizado de la serie (semanas)', options=[1, 4, 8, 13], value=4, key='suavizado')
+        horizonte = c1.slider('Semanas a predecir', 1, 12, key='horizonte')
+        suav = c2.select_slider('Suavizado de la serie (semanas)', options=[1, 4, 8, 13], key='suavizado')
         fig, p = e2.fig_serie(r2, suav, horizonte)
         g = r2['regresion']
         k = st.columns(4)
-        k[0].metric('Intervenciones esperadas', f"{p.prediccion.sum():.0f}")
-        k[1].metric('Promedio por semana', f"{p.prediccion.mean():.1f}")
+        _total = round(float(p.prediccion.sum()), 1)
+        k[0].metric('Intervenciones esperadas', f"{_total:.1f}", help=f'Suma de las {horizonte} semanas predichas.')
+        k[1].metric('Promedio por semana', f"{_total / horizonte:.2f}", help='Total esperado ÷ semanas a predecir.')
         k[2].metric('R² del modelo', f"{g['r2']:.2f}")
         k[3].metric('Error típico (RMSE)', f"{g['rmse']:.1f}")
         chart('Historia y predicción', fig, 'Barras: lo registrado cada semana. Línea dorada: lo que predice el modelo; la banda marca el rango razonable.', 'e2a')
@@ -461,7 +535,7 @@ with pred:
                     f'Con {g["n"]} semanas el modelo explica poco (R² = {g["r2"]:.2f}) y sirve como referencia de ritmo, no como pronóstico de fallas individuales. Algunas fechas están inferidas por el orden de la hoja (ver Calidad de datos).</div>', unsafe_allow_html=True)
         st.download_button('Descargar predicción en CSV', p.to_csv(index=False).encode('utf-8-sig'), 'prediccion_semanal.csv', 'text/csv')
 
-with detail:
+if nav2 == _MAS[2]:
     st.subheader('Intervenciones de camiones en tu selección')
     st.caption(f'{len(mm):,} filas (una por intervención y sistema). Sin texto libre; proveedores anonimizados.')
     cols = ['fecha', 'fecha_calidad', 'camion_id', 'sistema', 'componente', 'condicion_pieza', 'proveedor_codigo', 'costo_mxn', 'costo_origen', 'vida_util_dias', 'reincidencia_30d']
@@ -469,6 +543,10 @@ with detail:
                                   'proveedor_codigo': 'Proveedor', 'costo_mxn': 'Monto (MXN)', 'costo_origen': 'Origen del monto', 'vida_util_dias': 'Días desde cambio anterior (>30)',
                                   'reincidencia_30d': 'Repite en 30 días'})
     dm.loc[mm.fecha_calidad.eq('solo_anio').to_numpy(), 'Fecha analítica'] = '2022 (día pendiente)'
+    _leg = lambda x: ETIQUETAS.get(x, str(x).replace('_', ' ').capitalize()) if pd.notna(x) else x
+    for _c in ('Condición', 'Origen del monto', 'Calidad de fecha', 'Proveedor'):
+        dm[_c] = dm[_c].map(_leg)
     st.dataframe(dm, hide_index=True, width='stretch', column_config={'Monto (MXN)': st.column_config.NumberColumn(format='%.0f')})
-    st.download_button('Descargar mantenimiento en CSV', mm.to_csv(index=False).encode('utf-8-sig'), 'minetrac_mantenimiento.csv', 'text/csv', type='primary')
+    _csv = mm.assign(condicion_pieza=mm.condicion_pieza.map(lambda x: ETIQUETAS.get(x, x)))
+    st.download_button('Descargar mantenimiento en CSV', _csv.to_csv(index=False).encode('utf-8-sig'), 'minetrac_mantenimiento.csv', 'text/csv', type='primary')
 st.caption('MineTrac · Data Startup · Importes en MXN · Información real de Máquinas Centella (camiones); operación pendiente')

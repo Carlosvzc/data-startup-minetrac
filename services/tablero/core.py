@@ -14,10 +14,12 @@ def resumen(m):
     rep = int(m.drop_duplicates(['camion_id', 'componente', 'fecha']).reincidencia_30d.sum())
     n = len(ev)
     return {'intervenciones': n,
-            'gasto_mxn': float(ev.costo_mxn_intervencion.sum()),
+            # mismo criterio en todo el tablero: el monto de cada intervención repartido entre sus sistemas.
+            # Sin filtro de sistema suma igual que el total por intervención.
+            'gasto_mxn': float(m.costo_mxn.sum()),
             'con_monto': int(con.sum()),
             'pct_con_monto': 100 * float(con.mean()) if n else 0.0,
-            'promedio_mxn': float(ev.costo_mxn_intervencion.mean()) if con.any() else None,
+            'promedio_mxn': float(m.costo_mxn.sum() / con.sum()) if con.any() else None,
             'reincidencias': rep,
             'pct_reincidencia': 100 * rep / n if n else 0.0}
 
@@ -91,8 +93,8 @@ def recomendaciones(m, aux):
     por = aux['por_camion']
     lider = por.index[-1]
     out.append(('02 / FLOTA', f"Proponemos revisar el historial del camión {lider}",
-                f"Acumula {int(por.total.iloc[-1])} intervenciones. En la flota, {r['reincidencias']} repeticiones ({r['pct_reincidencia']:.1f} por cada 100 intervenciones) "
-                "corresponden al mismo componente en hasta 30 días. Proponemos pedir un diagnóstico y revisar si fueron continuaciones del mismo trabajo antes de reclamar garantía."))
+                f"Acumula {int(por.total.iloc[-1])} {'intervención' if int(por.total.iloc[-1]) == 1 else 'intervenciones'}. {'En ' + str(lider) if len(por) == 1 else 'En la flota'}, {r['reincidencias']} {'repetición' if r['reincidencias'] == 1 else 'repeticiones'} ({r['pct_reincidencia']:.1f} por cada 100 intervenciones) "
+                "del mismo componente en hasta 30 días. Proponemos pedir un diagnóstico y revisar si fueron continuaciones del mismo trabajo antes de reclamar garantía."))
     out.append(('03 / DATOS', 'Nos falta registrar monto, tipo de pieza y horómetro en cada reparación',
                 f"Solo {r['pct_con_monto']:.0f}% de las intervenciones tiene monto anotado. Sin tipo de pieza (original o genérica) y horómetro al cambio "
                 "no se puede calcular el costo por hora útil ni decidir qué refacción conviene."))

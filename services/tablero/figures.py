@@ -25,6 +25,11 @@ def _estilo(figs, altos):
 
 
 
+def fmt_monto(v):
+    """Montos chicos en pesos; desde mil pesos, en miles."""
+    return f"${v:,.0f}" if abs(v) < 1000 else f"${v / 1000:,.0f} mil"
+
+
 def _fmt_fecha(x):
     return pd.Timestamp(x).strftime('%d/%m/%Y')
 
@@ -43,8 +48,8 @@ def views(m):
         t = comp.head(10).sort_values('costo_mxn')
         f0 = go.Figure(go.Bar(x=t.costo_mxn / 1000, y=t.componente, orientation='h',
                               marker_color=[GOLD if x == top.componente else SOFT for x in t.componente],
-                              text=[f"${v / 1000:,.0f} mil" for v in t.costo_mxn], textposition='outside', cliponaxis=False,
-                              hovertemplate='%{y}<br>Gasto registrado: $%{x:,.1f} mil MXN<extra></extra>'))
+                              text=[fmt_monto(v) for v in t.costo_mxn], textposition='outside', cliponaxis=False,
+                              hovertemplate='%{y}<br>Gasto registrado: $%{x:,.2f} mil MXN<extra></extra>'))
         f0.update_xaxes(title='Miles de MXN (solo intervenciones con monto)', range=[0, float(t.costo_mxn.max()) / 1000 * 1.3])
         f0.update_yaxes(automargin=True)
         t0 = f"{top.componente} concentra el {100 * top.costo_mxn / comp.costo_mxn.sum():.0f}% del gasto registrado"

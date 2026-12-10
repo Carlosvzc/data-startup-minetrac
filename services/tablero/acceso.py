@@ -39,3 +39,36 @@ def verificar(usuario: str, clave: str, tabla: dict[str, str]) -> bool:
 
 def requerido(modo_almacenamiento: str) -> bool:
     return modo_almacenamiento == 's3' or os.environ.get('MINETRAC_ACCESO', '').lower() == 'requerido' or bool(cuentas())
+
+
+# ───────── sesión que sobrevive a F5 ─────────
+# Token firmado con HMAC: usuario|vencimiento|firma. No contiene la contraseña. La clave de firma sale de
+# MINETRAC_SESION_SECRETO o, si no existe, de las cuentas configuradas (si cambian las cuentas, las sesiones caducan).
+COOKIE = 'minetrac_sesion'
+HORAS_SESION = 8
+
+
+def _clave(tabla: dict[str, str]) -> bytes:
+    base = os.environ.get('MINETRAC_SESION_SECRETO') or ';'.join(f'{u}:{h}' for u, h in sorted(tabla.items()))
+    return hashlib.sha256(('minetrac-sesion|' + base).encode('utf-8')).digest()
+
+
+def emitir(usuario: str, tabla: dict[str, str], ahora: float | None = None, horas: float = HORAS_SESION) -> str:
+    import time
+    vence = int((time.time() if ahora is None else ahora) + horas * 3600)
+    cuerpo = f'{usuario.strip().lower()}|{vence}'
+    firma = hmac.new(_clave(tabla), cuerpo.encode('utf-8'), hashlib.sha256).hexdigest()
+    return f'{cuerpo}|{firma}'
+
+
+def validar(token: str | None, tabla: dict[str, str], ahora: float | None = None) -> str | None:
+    """Devuelve el usuario si el token es auténtico, no venció y la cuenta sigue existiendo."""
+    import time
+    try:
+        usuario, vence, firma = (token or '').rsplit('|', 2)
+        esperada = hmac.new(_clave(tabla), f'{usuario}|{vence}'.encode('utf-8'), hashlib.sha256).hexdigest()
+        if hmac.compare_digest(firma, esperada) and int(vence) > (time.time() if ahora is None else ahora) and usuario in tabla:
+            return usuario
+    except (ValueError, TypeError):
+        pass
+    return None

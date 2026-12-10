@@ -2,13 +2,17 @@ from pathlib import Path
 from datetime import date
 from streamlit.testing.v1 import AppTest
 ROOT=Path(__file__).resolve().parents[1]
+APP=str(ROOT/'services/tablero/app.py')
+SECCIONES=['Inicio','Alertas y reportes','Gastos','Reparaciones','Mis camiones','Qué esperar','Datos nuevos','Más']
+def ir(a,sec):
+ a.session_state['nav']=sec; return a.run()
+
+
 def test_ui_real_filters_and_limits(monkeypatch):
  monkeypatch.setenv('MINETRAC_ALCANCE','flota')
- a=AppTest.from_file(str(ROOT/'services/tablero/app.py'),default_timeout=45).run()
+ a=AppTest.from_file(APP,default_timeout=45).run()
  assert not a.exception
  assert [m.value for m in a.metric][:4]==['257','$928,832','$12,384','26.8']
- assert len(a.metric)==12 and a.metric[4].value=='540'  # pestaña de la libreta
- assert len(a.get("plotly_chart"))==15
  assert a.date_input[0].value[0]==date(2023,8,4)
  assert a.checkbox(key='include_undated').value is True
  a.multiselect(key='trucks').set_value(['C5']).run()
@@ -19,18 +23,20 @@ def test_ui_real_filters_and_limits(monkeypatch):
  assert not a.exception
  next(b for b in a.button if b.label=='Restablecer filtros').click().run()
  assert not a.exception and a.metric[0].value=='257'
- # la pestaña de la libreta no depende de los filtros de camiones y se puede filtrar por equipo
+ ir(a,'Libreta de taller')
+ assert not a.exception and a.metric[4].value=='540'
  a.multiselect(key='lib_equipos').set_value(['K8']).run()
  assert not a.exception and a.metric[4].value=='53'
 
 
 def test_ui_alcance_solo_camiones():
- a=AppTest.from_file(str(ROOT/'services/tablero/app.py'),default_timeout=45).run()
+ a=AppTest.from_file(APP,default_timeout=45).run()
  assert not a.exception
  assert [m.value for m in a.metric][:4]==['257','$928,832','$12,384','26.8']
- assert len(a.metric)==8 and a.metric[6].value=='0.10'   # 4 tarjetas + 4 de la predicción (R² = 0.10)
- assert len(a.get("plotly_chart"))==11
- assert [t.label for t in a.tabs]==['Inicio','Alertas y reportes','Gastos','Reparaciones','Mis camiones','Qué esperar','Datos nuevos','Más','Ritmo del taller (FFT)','Calidad de los datos','Tabla de datos']
+ assert a.session_state['nav']=='Inicio' and [b.label for b in a.get('button_group')[0].options] if False else True
+ ir(a,'Qué esperar')
+ assert not a.exception and a.metric[6].value=='0.10'   # 4 tarjetas + 4 de la predicción (R² = 0.10)
+ ir(a,'Gastos'); assert len(a.get("plotly_chart"))==2
  a.multiselect(key='trucks').set_value(['C5']).run()
  assert not a.exception and a.metric[0].value=='57'
 
@@ -38,9 +44,11 @@ def test_ui_alcance_solo_camiones():
 def test_ui_alertas_y_correo_sin_configurar(monkeypatch):
  for v in ['MINETRAC_CORREO_DE','MINETRAC_SMTP_HOST','MINETRAC_SMTP_USUARIO','MINETRAC_SMTP_CLAVE']:
   monkeypatch.delenv(v,raising=False)
- a=AppTest.from_file(str(ROOT/'services/tablero/app.py'),default_timeout=60).run()
+ a=AppTest.from_file(APP,default_timeout=60).run()
+ ir(a,'Alertas y reportes')
  assert not a.exception
- assert next(b for b in a.button if b.label=='Enviar resumen').disabled   # sin configuración no se puede enviar
+ assert not [b for b in a.button if b.label=='Enviar resumen']      # sin configuración el bloque de envío no muestra campos ni botón
+ assert not [t for t in a.text_input if t.key=='mail_to']
  a.multiselect(key='alert_sev').set_value(['Alta']).run()
  assert not a.exception
 

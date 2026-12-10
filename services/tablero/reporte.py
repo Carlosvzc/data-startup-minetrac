@@ -68,7 +68,7 @@ def g_componentes(mm):
     fig, ax = plt.subplots(figsize=(6.4, 2.9))
     ax.barh(c.index, c.values / 1000, color=[GOLD if i == len(c) - 1 else SOFT for i in range(len(c))], height=.62)
     for y, v in enumerate(c.values):
-        ax.text(v / 1000 + c.max() / 1000 * .015, y, f'${v / 1000:,.0f} mil', va='center', fontsize=7.6, color=INK)
+        ax.text(v / 1000 + c.max() / 1000 * .015, y, (f'${v:,.0f}' if v < 1000 else f'${v / 1000:,.0f} mil'), va='center', fontsize=7.6, color=INK)
     ax.set_xlim(0, c.max() / 1000 * 1.22); ax.set_xlabel('Miles de MXN (solo intervenciones con monto)', fontsize=8, color=STEEL); _limpiar(ax)
     return fig
 
